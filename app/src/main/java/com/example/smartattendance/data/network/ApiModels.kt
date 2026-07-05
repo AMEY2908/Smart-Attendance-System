@@ -1,0 +1,113 @@
+package com.example.smartattendance.data.network
+
+// ---- Auth ----
+data class LoginRequest(
+    val email: String,
+    val password: String
+)
+
+data class LoginResponse(
+    val token: String,
+    val user: UserDto
+)
+
+data class UserDto(
+    val id: Long,
+    val email: String,
+    val name: String,
+    val role: String,
+    val rollNumber: String? = null,
+    val department: String? = null,
+    val semester: Int? = null,
+    val employeeId: String? = null,
+    val phoneNumber: String? = null
+)
+
+// ---- Courses ----
+data class CourseDto(
+    val id: Long,
+    val code: String,
+    val name: String,
+    val department: String? = null,
+    val credits: Int? = null,
+    val teacherName: String? = null,
+    val dayOfWeek: String? = null,
+    val startTime: String? = null,
+    val endTime: String? = null,
+    val roomNumber: String? = null,
+    val building: String? = null
+)
+
+// ---- QR ----
+data class GenerateQrRequest(
+    val courseId: Long,
+    val teacherId: Long
+)
+
+data class GenerateQrResponse(
+    val token: String,
+    val expiresInSeconds: Long,
+    val expiresAt: String
+)
+
+data class ScanQrRequest(
+    val token: String,
+    val studentId: Long,
+    val latitude: Double? = null,
+    val longitude: Double? = null
+)
+
+data class ScanQrResponse(
+    val success: Boolean,
+    val message: String,
+    val courseName: String? = null,
+    val status: String? = null,
+    val markedAt: String? = null
+)
+
+// ---- Attendance ----
+data class AttendanceRecordDto(
+    val id: Long,
+    val studentName: String? = null,
+    val courseName: String,
+    val courseCode: String,
+    val status: String,
+    val date: String,
+    val time: String
+)
+
+data class AttendanceStatsDto(
+    val totalSessions: Long,
+    val presentCount: Long,
+    val absentCount: Long,
+    val overallPercentage: Double,
+    val perCourse: List<CourseAttendanceDto>
+)
+
+data class CourseAttendanceDto(
+    val courseName: String,
+    val attended: Long,
+    val total: Long,
+    val percentage: Double
+)
+
+// ---- Manual attendance correction ----
+data class ManualAttendanceRequest(
+    val status: String
+)
+
+// ---- Profile update ----
+data class UpdateProfileRequest(
+    val name: String? = null,
+    val phoneNumber: String? = null
+)
+
+// ---- Notifications ----
+data class NotificationDto(
+    val id: Long,
+    val title: String,
+    val message: String,
+    val type: String,
+    val timestamp: String,
+    val isRead: Boolean
+)

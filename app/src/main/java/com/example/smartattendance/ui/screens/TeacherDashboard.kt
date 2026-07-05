@@ -1,0 +1,614 @@
+package com.example.smartattendance.ui.screens
+
+import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.smartattendance.data.network.AttendanceRecordDto
+import com.example.smartattendance.data.network.CourseDto
+import com.example.smartattendance.data.repository.ApiResult
+import com.example.smartattendance.data.repository.SmartAttendanceRepository
+import com.example.smartattendance.navigation.BottomNavigationBar
+import com.example.smartattendance.navigation.TeacherNavItems
+import com.example.smartattendance.ui.components.AttendanceCard
+import com.example.smartattendance.ui.components.EmptyState
+import com.example.smartattendance.ui.components.staggeredEntrance
+import com.example.smartattendance.ui.theme.Accent600
+import com.example.smartattendance.ui.theme.Brand600
+import com.example.smartattendance.utils.QRGenerator
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun TeacherDashboard(
+    userId: String = "teacher_001",
+    onNavigateToCourseDetails: (String) -> Unit = {},
+    onNavigateToProfile: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
+    onLogout: () -> Unit = {}
+) {
+    val repository = remember { SmartAttendanceRepository() }
+    val teacherId = userId.toLongOrNull() ?: 1L
+
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var isQRValid by remember { mutableStateOf(false) }
+    var timeRemaining by remember { mutableIntStateOf(60) }
+    var courses by remember {
+        mutableStateOf<List<CourseDto>>(
+            emptyList()
+        )
+    }
+    var selectedCourse by remember { mutableStateOf<CourseDto?>(null) }
+    var attendanceRecords by remember {
+        mutableStateOf<List<AttendanceRecordDto>>(
+            emptyList()
+        )
+    }
+    var isLoadingCourses by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(teacherId) {
+        when (val result =
+            repository.getCoursesForTeacher(teacherId)) {
+            is ApiResult.Success -> {
+                courses = result.data
+                selectedCourse = result.data.firstOrNull()
+                loadError = null
+            }
+
+            is ApiResult.Error -> loadError = result.message
+        }
+        isLoadingCourses = false
+    }
+
+    // Refresh attendance list whenever the selected course changes
+    LaunchedEffect(selectedCourse) {
+        val course = selectedCourse ?: return@LaunchedEffect
+        when (val result =
+            repository.getCourseAttendance(course.id)) {
+            is ApiResult.Success -> attendanceRecords = result.data
+            is ApiResult.Error -> { /* ignore, keep previous list */
+            }
+        }
+    }
+
+    LaunchedEffect(isQRValid) {
+        while (isQRValid && timeRemaining > 0) {
+            delay(1000)
+            timeRemaining--
+        }
+        if (timeRemaining == 0) {
+            isQRValid = false
+            qrBitmap = null
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            "Teacher Dashboard",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Generate QR & track attendance",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                ),
+                actions = {
+                    IconButton(onClick = onNavigateToNotifications) {
+                        Icon(
+                            Icons.Default.Notifications,
+                            contentDescription = "Notifications"
+                        )
+                    }
+                    IconButton(onClick = onLogout) {
+                        Icon(
+                            Icons.AutoMirrored.Default.Logout,
+                            contentDescription = "Logout"
+                        )
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            BottomNavigationBar(
+                items = TeacherNavItems.items,
+                currentIndex = selectedTab,
+                onItemClick = { index, item ->
+                    when (item.route) {
+                        "profile" -> onNavigateToProfile()
+                        "courses" -> {
+                            val courseId = selectedCourse?.id ?: courses.firstOrNull()?.id
+                            courseId?.let { onNavigateToCourseDetails(it.toString()) }
+                        }
+                        else -> selectedTab = index
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Course Selection
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .staggeredEntrance(0),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Select Course",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(
+                                8.dp
+                            )
+                        ) {
+                            courses.forEach { course ->
+                                FilterChip(
+                                    selected = selectedCourse?.id == course.id,
+                                    onClick = {
+                                        selectedCourse = course
+                                        if (isQRValid) {
+                                            isQRValid = false
+                                            qrBitmap = null
+                                        }
+                                    },
+                                    label = {
+                                        Text(
+                                            course.name.split(" ")
+                                                .first()
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = Brand600,
+                                        selectedLabelColor = Color.White
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // QR Code Section
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .staggeredEntrance(1),
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        Brand600,
+                                        Accent600
+                                    )
+                                )
+                            )
+                            .padding(24.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            AnimatedVisibility(
+                                visible = qrBitmap != null && isQRValid,
+                                enter = scaleIn(tween(300)) + fadeIn(
+                                    tween(300)
+                                ),
+                                exit = scaleOut(tween(200)) + fadeOut(
+                                    tween(200)
+                                ),
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Surface(
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = Color.White,
+                                        shadowElevation = 4.dp,
+                                    ) {
+                                        qrBitmap?.let {
+                                            Image(
+                                                bitmap = it.asImageBitmap(),
+                                                contentDescription = "QR Code",
+                                                modifier = Modifier
+                                                    .size(200.dp)
+                                                    .padding(8.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(
+                                        modifier = Modifier.height(
+                                            16.dp
+                                        )
+                                    )
+
+                                    val urgent = timeRemaining < 10
+                                    Text(
+                                        text = "Expires in ${timeRemaining}s",
+                                        color = if (urgent) Color(
+                                            0xFFFFCDD2
+                                        ) else Color.White,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(
+                                        modifier = Modifier.height(
+                                            8.dp
+                                        )
+                                    )
+                                    LinearProgressIndicator(
+                                        progress = { timeRemaining / 60f },
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.8f)
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp)),
+                                        color = if (urgent) Color(
+                                            0xFFFFCDD2
+                                        ) else Color.White,
+                                        trackColor = Color.White.copy(
+                                            alpha = 0.25f
+                                        ),
+                                    )
+
+                                    Spacer(
+                                        modifier = Modifier.height(
+                                            16.dp
+                                        )
+                                    )
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            isQRValid = false
+                                            qrBitmap = null
+                                        },
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            contentColor = Color.White
+                                        ),
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            Color.White.copy(alpha = 0.7f)
+                                        )
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(
+                                                18.dp
+                                            )
+                                        )
+                                        Spacer(
+                                            modifier = Modifier.width(
+                                                6.dp
+                                            )
+                                        )
+                                        Text("Deactivate QR")
+                                    }
+                                }
+                            }
+
+                            AnimatedVisibility(
+                                visible = !(qrBitmap != null && isQRValid),
+                                enter = fadeIn(tween(300)),
+                                exit = fadeOut(tween(150)),
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        Icons.Default.QrCode2,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(56.dp),
+                                        tint = Color.White.copy(alpha = 0.85f)
+                                    )
+                                    Spacer(
+                                        modifier = Modifier.height(
+                                            8.dp
+                                        )
+                                    )
+                                    Text(
+                                        text = "No Active QR Code",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = Color.White.copy(alpha = 0.85f)
+                                    )
+                                    Spacer(
+                                        modifier = Modifier.height(
+                                            16.dp
+                                        )
+                                    )
+
+                                    val scope =
+                                        rememberCoroutineScope()
+                                    var isGenerating by remember {
+                                        mutableStateOf(
+                                            false
+                                        )
+                                    }
+
+                                    Button(
+                                        onClick = {
+                                            val course =
+                                                selectedCourse
+                                                    ?: return@Button
+                                            scope.launch {
+                                                isGenerating = true
+                                                when (val result =
+                                                    repository.generateQr(
+                                                        course.id,
+                                                        teacherId
+                                                    )) {
+                                                    is ApiResult.Success -> {
+                                                        qrBitmap =
+                                                            QRGenerator.generateQRCode(
+                                                                result.data.token,
+                                                                400,
+                                                                400
+                                                            )
+                                                        isQRValid =
+                                                            true
+                                                        timeRemaining =
+                                                            result.data.expiresInSeconds.toInt()
+                                                    }
+
+                                                    is ApiResult.Error -> {
+                                                        loadError =
+                                                            result.message
+                                                    }
+                                                }
+                                                isGenerating = false
+                                            }
+                                        },
+                                        enabled = selectedCourse != null && !isGenerating,
+                                        shape = MaterialTheme.shapes.medium,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color.White,
+                                            contentColor = Brand600
+                                        )
+                                    ) {
+                                        if (isGenerating) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(
+                                                    18.dp
+                                                ),
+                                                strokeWidth = 2.dp,
+                                                color = Brand600
+                                            )
+                                        } else {
+                                            Icon(
+                                                Icons.Default.QrCode2,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(
+                                                    18.dp
+                                                )
+                                            )
+                                        }
+                                        Spacer(
+                                            modifier = Modifier.width(
+                                                6.dp
+                                            )
+                                        )
+                                        Text("Generate New QR Code (60s)")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Recent Attendance
+            item {
+                Text(
+                    text = "Today's Attendance",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .staggeredEntrance(2)
+                )
+            }
+
+            items(attendanceRecords.size) { idx ->
+                val record = attendanceRecords[idx]
+                val rowScope = rememberCoroutineScope()
+                var menuExpanded by remember(record.id) { mutableStateOf(false) }
+                Box(modifier = Modifier.staggeredEntrance(idx + 3)) {
+                    AttendanceCard(
+                        studentName = record.studentName ?: "Unknown",
+                        timestamp = "${record.date} • ${record.time}",
+                        status = record.status,
+                        modifier = Modifier.combinedClickable(
+                            onClick = {},
+                            onLongClick = { menuExpanded = true }
+                        )
+                    )
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        Text(
+                            "Correct attendance",
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        listOf("PRESENT", "ABSENT", "LATE").forEach { statusOption ->
+                            DropdownMenuItem(
+                                text = { Text("Mark ${statusOption.lowercase().replaceFirstChar { it.uppercase() }}") },
+                                onClick = {
+                                    menuExpanded = false
+                                    rowScope.launch {
+                                        when (val result = repository.updateAttendanceStatus(record.id, statusOption)) {
+                                            is ApiResult.Success -> {
+                                                attendanceRecords = attendanceRecords.toMutableList().also {
+                                                    it[idx] = result.data
+                                                }
+                                            }
+                                            is ApiResult.Error -> loadError = result.message
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (attendanceRecords.isEmpty()) {
+                item {
+                    EmptyState(
+                        title = "No attendance yet",
+                        message = "Share the QR code with students to start recording attendance.",
+                        modifier = Modifier.staggeredEntrance(3)
+                    )
+                }
+            }
+
+            // Refresh Button
+            item {
+                val scope = rememberCoroutineScope()
+                OutlinedButton(
+                    onClick = {
+                        val course =
+                            selectedCourse ?: return@OutlinedButton
+                        scope.launch {
+                            when (val result =
+                                repository.getCourseAttendance(course.id)) {
+                                is ApiResult.Success -> attendanceRecords =
+                                    result.data
+
+                                is ApiResult.Error -> loadError =
+                                    result.message
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .staggeredEntrance(attendanceRecords.size + 4),
+                    shape = MaterialTheme.shapes.medium
+                ) {
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Refresh Attendance")
+                }
+            }
+
+            // Export Button
+            item {
+                val exportScope = rememberCoroutineScope()
+                val context = androidx.compose.ui.platform.LocalContext.current
+                var isExporting by remember { mutableStateOf(false) }
+                Button(
+                    onClick = {
+                        val course = selectedCourse ?: return@Button
+                        exportScope.launch {
+                            isExporting = true
+                            when (val result = repository.exportAttendanceCsv(course.id)) {
+                                is ApiResult.Success -> {
+                                    try {
+                                        val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+                                        val file = java.io.File(dir, "attendance_${course.code}.csv")
+                                        file.writeBytes(result.data)
+                                        val uri = androidx.core.content.FileProvider.getUriForFile(
+                                            context,
+                                            "${context.packageName}.fileprovider",
+                                            file
+                                        )
+                                        val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                            type = "text/csv"
+                                            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(
+                                            android.content.Intent.createChooser(shareIntent, "Share attendance report")
+                                        )
+                                    } catch (e: Exception) {
+                                        loadError = "Export failed: ${e.message}"
+                                    }
+                                }
+                                is ApiResult.Error -> loadError = result.message
+                            }
+                            isExporting = false
+                        }
+                    },
+                    enabled = !isExporting && selectedCourse != null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .staggeredEntrance(attendanceRecords.size + 5),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondary
+                    )
+                ) {
+                    if (isExporting) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(
+                            Icons.Default.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Export Attendance Report (CSV)")
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(8.dp)) }
+        }
+    }
+}
