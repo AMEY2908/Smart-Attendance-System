@@ -43,6 +43,8 @@ fun ProfileScreen(
 
     var isEditing by remember { mutableStateOf(false) }
     var editName by remember { mutableStateOf("") }
+    var editDepartment by remember { mutableStateOf("") }
+    var departmentMenu by remember { mutableStateOf(false) }
     var editPhone by remember { mutableStateOf("") }
     var isSaving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
@@ -57,6 +59,7 @@ fun ProfileScreen(
                 user = result.data
                 editName = result.data.name
                 editPhone = result.data.phoneNumber ?: ""
+                editDepartment = result.data.department ?: ""
                 loadError = null
             }
             is ApiResult.Error -> loadError = result.message
@@ -173,7 +176,20 @@ fun ProfileScreen(
                                 InfoListItem(Icons.Default.Email, "Email", u.email)
                                 u.rollNumber?.let { InfoListItem(Icons.Default.Badge, "Roll Number", it) }
                                 u.employeeId?.let { InfoListItem(Icons.Default.Badge, "Employee ID", it) }
-                                u.department?.let { InfoListItem(Icons.Default.School, "Department", it) }
+                                if (isEditing && u.role.equals("TEACHER", true)) {
+                                    Box {
+                                        TextButton(onClick = { departmentMenu = true }) { Text("Choose department") }
+                                        DropdownMenu(expanded = departmentMenu, onDismissRequest = { departmentMenu = false }) {
+                                            listOf("Computer Science", "Information Technology", "Electronics", "Mechanical Engineering", "Civil Engineering", "Custom").forEach { option ->
+                                                DropdownMenuItem(text = { Text(option) }, onClick = {
+                                                    editDepartment = if (option == "Custom") "" else option
+                                                    departmentMenu = false
+                                                })
+                                            }
+                                        }
+                                    }
+                                    OutlinedTextField(value = editDepartment, onValueChange = { editDepartment = it }, label = { Text("Department") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                } else u.department?.let { InfoListItem(Icons.Default.School, "Department", it) }
                                 u.semester?.let { InfoListItem(Icons.Default.Info, "Semester", it.toString()) }
                                 if (isEditing) {
                                     OutlinedTextField(
@@ -205,6 +221,7 @@ fun ProfileScreen(
                                             isEditing = false
                                             editName = u.name
                                             editPhone = u.phoneNumber ?: ""
+                                            editDepartment = u.department ?: ""
                                             saveError = null
                                         },
                                         modifier = Modifier.weight(1f)
@@ -213,7 +230,7 @@ fun ProfileScreen(
                                         onClick = {
                                             scope.launch {
                                                 isSaving = true
-                                                when (val result = repository.updateUser(id, editName, editPhone)) {
+                                                when (val result = repository.updateUser(id, editName, editPhone, if (u.role.equals("TEACHER", true)) editDepartment.trim() else null)) {
                                                     is ApiResult.Success -> {
                                                         user = result.data
                                                         isEditing = false

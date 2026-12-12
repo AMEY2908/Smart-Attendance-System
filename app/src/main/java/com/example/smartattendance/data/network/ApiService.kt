@@ -27,6 +27,12 @@ interface  ApiService {
     suspend fun getCourse(@Path("id") id: Long): CourseDto
 
     // ---- QR ----
+    @GET("api/qr/course/{courseId}/active")
+    suspend fun activeQr(@Path("courseId") courseId: Long): retrofit2.Response<GenerateQrResponse>
+
+    @POST("api/qr/course/{courseId}/close")
+    suspend fun closeQr(@Path("courseId") courseId: Long)
+
     @POST("api/qr/generate")
     suspend fun generateQr(@Body request: GenerateQrRequest): GenerateQrResponse
 
@@ -34,6 +40,9 @@ interface  ApiService {
     suspend fun scanQr(@Body request: ScanQrRequest): ScanQrResponse
 
     // ---- Attendance ----
+    @GET("api/attendance/course/{courseId}/stats")
+    suspend fun getCourseStats(@Path("courseId") courseId: Long): CourseStatsDto
+
     @GET("api/attendance/history/{studentId}")
     suspend fun getAttendanceHistory(@Path("studentId") studentId: Long): List<AttendanceRecordDto>
 

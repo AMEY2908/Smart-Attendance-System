@@ -54,6 +54,7 @@ fun TeacherDashboard(
     onLogout: () -> Unit = {}
 ) {
     val repository = remember { SmartAttendanceRepository() }
+    val closeScope = rememberCoroutineScope()
     val teacherId = userId.toLongOrNull() ?: 1L
 
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -99,14 +100,44 @@ fun TeacherDashboard(
         }
     }
 
-    LaunchedEffect(isQRValid) {
-        while (isQRValid && timeRemaining > 0) {
-            delay(1000)
-            timeRemaining--
+    val qrViewModel: QrSessionViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val activeCourseId = selectedCourse?.id
+    LaunchedEffect(activeCourseId) {
+        qrBitmap = null
+        isQRValid = false
+        val id = activeCourseId ?: return@LaunchedEffect
+        when (val result = repository.activeQr(id)) {
+            is ApiResult.Success -> result.data?.let { session ->
+                qrViewModel.store(id, session.expiresInSeconds)
+                qrBitmap = QRGenerator.generateQRCode(session.token, 512, 512)
+                timeRemaining = qrViewModel.remaining(id)
+                isQRValid = timeRemaining > 0
+            }
+            is ApiResult.Error -> loadError = result.message
         }
-        if (timeRemaining == 0) {
-            isQRValid = false
-            qrBitmap = null
+    }
+    LaunchedEffect(isQRValid, activeCourseId) {
+        val id = activeCourseId ?: return@LaunchedEffect
+        while (isQRValid) {
+            timeRemaining = qrViewModel.remaining(id)
+            if (timeRemaining <= 0) {
+                isQRValid = false
+                qrBitmap = null
+                break
+            }
+            delay(250)
+        }
+    }
+
+    LaunchedEffect(activeCourseId, isQRValid) {
+        val id = activeCourseId ?: return@LaunchedEffect
+        if (!isQRValid) delay(5500)
+        while (true) {
+            when (val result = repository.getCourseAttendance(id)) {
+                is ApiResult.Success -> attendanceRecords = result.data
+                is ApiResult.Error -> Unit
+            }
+            delay(5000)
         }
     }
 
@@ -311,8 +342,13 @@ fun TeacherDashboard(
 
                                     OutlinedButton(
                                         onClick = {
-                                            isQRValid = false
-                                            qrBitmap = null
+                                            val id = selectedCourse?.id ?: return@OutlinedButton
+                                            closeScope.launch {
+                                                when (val result = repository.closeQr(id)) {
+                                                    is ApiResult.Success -> if (selectedCourse?.id == id) { isQRValid = false; qrBitmap = null }
+                                                    is ApiResult.Error -> loadError = result.message
+                                                }
+                                            }
                                         },
                                         colors = ButtonDefaults.outlinedButtonColors(
                                             contentColor = Color.White
@@ -334,7 +370,7 @@ fun TeacherDashboard(
                                                 6.dp
                                             )
                                         )
-                                        Text("Deactivate QR")
+                                        Text("End Attendance Session")
                                     }
                                 }
                             }
@@ -388,6 +424,8 @@ fun TeacherDashboard(
                                                         teacherId
                                                     )) {
                                                     is ApiResult.Success -> {
+                                                        if (selectedCourse?.id != course.id) return@launch
+                                                        qrViewModel.store(course.id, result.data.expiresInSeconds)
                                                         qrBitmap =
                                                             QRGenerator.generateQRCode(
                                                                 result.data.token,
@@ -437,7 +475,7 @@ fun TeacherDashboard(
                                                 6.dp
                                             )
                                         )
-                                        Text("Generate New QR Code (60s)")
+                                        Text("Generate / View Active QR")
                                     }
                                 }
                             }

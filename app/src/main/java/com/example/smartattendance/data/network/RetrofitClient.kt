@@ -11,10 +11,7 @@ import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
 
-    private const val PHONE_WIFI="http://192.168.29.167:8080/"
-    private const val PC="http://192.168.29.48:8080/"
-
-    var BASE_URL: String = PC
+    var BASE_URL: String = "http://127.0.0.1:8080/"
 
     /** Holds the JWT once the user logs in; attached to every request. */
     var authToken: String? = null
@@ -28,7 +25,7 @@ object RetrofitClient {
     }
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
-        level = HttpLoggingInterceptor.Level.BODY
+        level = HttpLoggingInterceptor.Level.NONE
     }
 
     private val okHttpClient = OkHttpClient.Builder()

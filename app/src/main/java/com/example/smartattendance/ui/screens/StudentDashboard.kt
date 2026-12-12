@@ -423,6 +423,7 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
                         color = barColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
+                    AttendancePlanner(course.attended, course.total)
                 }
             }
         }

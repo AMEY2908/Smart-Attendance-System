@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.smartattendance.data.network.AttendanceRecordDto
+import com.example.smartattendance.data.network.CourseStatsDto
 import com.example.smartattendance.data.network.CourseDto
 import com.example.smartattendance.data.repository.ApiResult
 import com.example.smartattendance.data.repository.SmartAttendanceRepository
@@ -41,7 +41,9 @@ fun CourseDetailsScreen(
     val tId = teacherId.toLongOrNull() ?: 1L
 
     var course by remember { mutableStateOf<CourseDto?>(null) }
-    var records by remember { mutableStateOf<List<AttendanceRecordDto>>(emptyList()) }
+    var stats by remember(cId) { mutableStateOf<CourseStatsDto?>(null) }
+    var statsError by remember(cId) { mutableStateOf<String?>(null) }
+    var refresh by remember(cId) { mutableIntStateOf(0) }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
 
@@ -58,29 +60,47 @@ fun CourseDetailsScreen(
             is ApiResult.Success -> { course = courseResult.data; loadError = null }
             is ApiResult.Error -> loadError = courseResult.message
         }
-        when (val recordsResult = repository.getCourseAttendance(cId)) {
-            is ApiResult.Success -> records = recordsResult.data
-            is ApiResult.Error -> { /* keep stats empty if this fails */ }
-        }
         isLoading = false
     }
 
-    LaunchedEffect(isQRValid) {
-        while (isQRValid && timeRemaining > 0) {
-            delay(1000)
-            timeRemaining--
+    val qrViewModel: QrSessionViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val activeCourseId = cId
+    LaunchedEffect(activeCourseId) {
+        qrBitmap = null
+        isQRValid = false
+        val id = activeCourseId ?: return@LaunchedEffect
+        when (val result = repository.activeQr(id)) {
+            is ApiResult.Success -> result.data?.let { session ->
+                qrViewModel.store(id, session.expiresInSeconds)
+                qrBitmap = QRGenerator.generateQRCode(session.token, 512, 512)
+                timeRemaining = qrViewModel.remaining(id)
+                isQRValid = timeRemaining > 0
+            }
+            is ApiResult.Error -> qrError = result.message
         }
-        if (timeRemaining == 0) {
-            isQRValid = false
-            qrBitmap = null
+    }
+    LaunchedEffect(isQRValid, activeCourseId) {
+        val id = activeCourseId ?: return@LaunchedEffect
+        while (isQRValid) {
+            timeRemaining = qrViewModel.remaining(id)
+            if (timeRemaining <= 0) {
+                isQRValid = false
+                qrBitmap = null
+                break
+            }
+            delay(250)
         }
     }
 
-    val today = remember { LocalDate.now().toString() }
-    val presentToday = records.count { it.date == today && it.status.equals("PRESENT", ignoreCase = true) }
-    val presentCount = records.count { it.status.equals("PRESENT", ignoreCase = true) }
-    val attendancePercent = if (records.isNotEmpty()) (presentCount * 100 / records.size) else 0
-    val uniqueStudents = records.mapNotNull { it.studentName }.distinct().size
+    LaunchedEffect(cId, refresh, isQRValid) {
+        while (true) {
+            when (val result = repository.getCourseStats(cId)) {
+                is ApiResult.Success -> { stats = result.data; statsError = null }
+                is ApiResult.Error -> statsError = result.message
+            }
+            delay(5000)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -209,26 +229,38 @@ fun CourseDetailsScreen(
                         }
                     }
 
-                    // Stats Card — computed from real attendance records
                     item {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .staggeredEntrance(2),
-                            shape = MaterialTheme.shapes.large,
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(20.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly
-                            ) {
-                                StatColumn(Icons.Default.Groups, "Students Marked", uniqueStudents.toString())
-                                StatColumn(Icons.Default.School, "Present Today", presentToday.toString(), highlight = true)
-                                StatColumn(Icons.Default.Percent, "Attendance", "$attendancePercent%")
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Attendance overview", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                    TextButton(onClick = { refresh++ }) { Text("Refresh") }
+                                }
+                                statsError?.let { Text("Refresh failed: $it", color = MaterialTheme.colorScheme.error) }
+                                val st = stats
+                                if (st == null) {
+                                    Text(if (statsError == null) "Loading statistics…" else "Statistics unavailable")
+                                } else {
+                                    Text("Enrolled students: ${st.enrolledStudents}")
+                                    Text("${st.date} • Latest lecture")
+                                    if (st.sessionId == null) Text("No lecture today") else {
+                                        Text(if (st.sessionOpen) "Session active or finalizing" else "Session closed")
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                            StatColumn(Icons.Default.School, "Present", st.present.toString(), true)
+                                            StatColumn(Icons.Default.Groups, "Absent", st.absent.toString())
+                                            StatColumn(Icons.Default.MeetingRoom, "Late", st.late.toString())
+                                        }
+                                        if (st.sessionOpen) Text("Not yet marked: ${st.unmarked}")
+                                        Text("Attendance: ${st.percentage?.let { "$it%" } ?: "Pending / no records"}")
+                                        st.percentage?.let { LinearProgressIndicator(progress = { (it / 100).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth()) }
+                                    }
+                                    HorizontalDivider()
+                                    Text("Last 7 days • Completed lectures", style = MaterialTheme.typography.titleSmall)
+                                    st.weekly.forEach { day ->
+                                        Text("${day.date}: ${day.percentage?.let { "$it% (${day.present}/${day.total})" } ?: "No records"}")
+                                        day.percentage?.let { LinearProgressIndicator(progress = { (it / 100).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth()) }
+                                    }
+                                }
                             }
                         }
                     }
@@ -271,8 +303,17 @@ fun CourseDetailsScreen(
                         scope.launch {
                             isGenerating = true
                             qrError = null
+                            if (isQRValid) {
+                                when (val result = repository.closeQr(cId)) {
+                                    is ApiResult.Success -> { isQRValid = false; qrBitmap = null }
+                                    is ApiResult.Error -> qrError = result.message
+                                }
+                                isGenerating = false
+                                return@launch
+                            }
                             when (val result = repository.generateQr(cId, tId)) {
                                 is ApiResult.Success -> {
+                                    qrViewModel.store(cId, result.data.expiresInSeconds)
                                     qrBitmap = QRGenerator.generateQRCode(result.data.token, 512, 512)
                                     timeRemaining = result.data.expiresInSeconds.toInt()
                                     isQRValid = true
@@ -284,7 +325,7 @@ fun CourseDetailsScreen(
                     },
                     enabled = !isGenerating
                 ) {
-                    Text(if (qrBitmap != null && isQRValid) "Regenerate" else "Generate")
+                    Text(if (qrBitmap != null && isQRValid) "End Attendance Session" else "Generate / View Active QR")
                 }
             },
             dismissButton = {

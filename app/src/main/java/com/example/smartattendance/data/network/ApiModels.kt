@@ -99,7 +99,8 @@ data class ManualAttendanceRequest(
 // ---- Profile update ----
 data class UpdateProfileRequest(
     val name: String? = null,
-    val phoneNumber: String? = null
+    val phoneNumber: String? = null,
+    val department: String? = null
 )
 
 // ---- Notifications ----
@@ -111,3 +112,6 @@ data class NotificationDto(
     val timestamp: String,
     val isRead: Boolean
 )
+
+ data class CourseStatsDto(val enrolledStudents: Long, val date: String, val sessionId: Long?, val sessionOpen: Boolean, val present: Long, val absent: Long, val late: Long, val unmarked: Long, val percentage: Double?, val weekly: List<DayStatsDto>)
+ data class DayStatsDto(val date: String, val present: Long, val total: Long, val percentage: Double?)
