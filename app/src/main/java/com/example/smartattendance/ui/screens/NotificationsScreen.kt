@@ -36,7 +36,7 @@ fun NotificationsScreen(
     userId: String,
     onBack: () -> Unit
 ) {
-    val repository = remember { SmartAttendanceRepository() }
+    val repository = androidx.hilt.navigation.compose.hiltViewModel<RepositoryViewModel>().repository
     val uid = userId.toLongOrNull() ?: 1L
     val scope = rememberCoroutineScope()
 

@@ -35,7 +35,7 @@ fun CourseDetailsScreen(
     teacherId: String,
     onBack: () -> Unit
 ) {
-    val repository = remember { SmartAttendanceRepository() }
+    val repository = androidx.hilt.navigation.compose.hiltViewModel<RepositoryViewModel>().repository
     val scope = rememberCoroutineScope()
     val cId = courseId.toLongOrNull() ?: 0L
     val tId = teacherId.toLongOrNull() ?: 1L
@@ -63,7 +63,7 @@ fun CourseDetailsScreen(
         isLoading = false
     }
 
-    val qrViewModel: QrSessionViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val qrViewModel: QrSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()
     val activeCourseId = cId
     LaunchedEffect(activeCourseId) {
         qrBitmap = null

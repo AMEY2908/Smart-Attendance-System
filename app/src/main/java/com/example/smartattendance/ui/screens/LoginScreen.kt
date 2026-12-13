@@ -46,7 +46,7 @@ fun LoginScreen(onLoginSuccess: (String, String) -> Unit) {
     var selectedRole by remember { mutableStateOf("student") }
     var isLoading    by remember { mutableStateOf(false) }
     var errorMsg     by remember { mutableStateOf<String?>(null) }
-    val repository   = remember { SmartAttendanceRepository() }
+    val repository   = androidx.hilt.navigation.compose.hiltViewModel<RepositoryViewModel>().repository
 
     // Entrance animation
     val cardSlide = remember { Animatable(80f) }

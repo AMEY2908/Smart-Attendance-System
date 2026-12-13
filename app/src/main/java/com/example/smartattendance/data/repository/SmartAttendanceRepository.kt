@@ -26,8 +26,9 @@ private suspend fun <T> safeCall(block: suspend () -> T): ApiResult<T> {
  * Single repository for all backend calls. Inject this (or split per-feature)
  * into ViewModels as the app grows.
  */
-class SmartAttendanceRepository(
-    private val api: ApiService = RetrofitClient.apiService
+@javax.inject.Singleton
+class SmartAttendanceRepository @javax.inject.Inject constructor(
+    private val api: ApiService
 ) {
 
     suspend fun login(email: String, password: String): ApiResult<LoginResponse> =

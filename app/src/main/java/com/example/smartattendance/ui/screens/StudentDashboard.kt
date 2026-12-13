@@ -49,7 +49,7 @@ fun StudentDashboard(
     onLogout: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    val repository = remember { SmartAttendanceRepository() }
+    val repository = androidx.hilt.navigation.compose.hiltViewModel<RepositoryViewModel>().repository
     val studentId = userId.toLongOrNull() ?: 1L
 
     var courses by remember { mutableStateOf<List<CourseDto>>(emptyList()) }

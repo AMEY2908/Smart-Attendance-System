@@ -11,10 +11,11 @@ import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
 
-    var BASE_URL: String = "http://127.0.0.1:8080/"
+
+    private const val BASE_URL = "http://127.0.0.1:8080/"
 
     /** Holds the JWT once the user logs in; attached to every request. */
-    var authToken: String? = null
+    @Volatile var authToken: String? = null
 
     private val authInterceptor = Interceptor { chain ->
         val requestBuilder = chain.request().newBuilder()

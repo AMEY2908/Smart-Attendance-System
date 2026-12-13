@@ -53,7 +53,7 @@ fun TeacherDashboard(
     onNavigateToNotifications: () -> Unit = {},
     onLogout: () -> Unit = {}
 ) {
-    val repository = remember { SmartAttendanceRepository() }
+    val repository = androidx.hilt.navigation.compose.hiltViewModel<RepositoryViewModel>().repository
     val closeScope = rememberCoroutineScope()
     val teacherId = userId.toLongOrNull() ?: 1L
 
@@ -100,7 +100,7 @@ fun TeacherDashboard(
         }
     }
 
-    val qrViewModel: QrSessionViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val qrViewModel: QrSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()
     val activeCourseId = selectedCourse?.id
     LaunchedEffect(activeCourseId) {
         qrBitmap = null

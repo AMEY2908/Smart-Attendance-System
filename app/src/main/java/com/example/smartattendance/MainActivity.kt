@@ -18,6 +18,7 @@ import com.example.smartattendance.navigation.NavGraph
 import com.example.smartattendance.ui.theme.SmartAttendanceTheme
 import com.example.smartattendance.ui.theme.ThemeState
 
+@dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

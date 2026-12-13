@@ -54,7 +54,7 @@ fun QrScannerScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val repository = remember { SmartAttendanceRepository() }
+    val repository = androidx.hilt.navigation.compose.hiltViewModel<RepositoryViewModel>().repository
     val coroutineScope = rememberCoroutineScope()
 
     var hasCameraPermission by remember {

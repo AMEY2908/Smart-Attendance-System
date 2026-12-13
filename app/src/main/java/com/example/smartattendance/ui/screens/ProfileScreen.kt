@@ -33,7 +33,7 @@ fun ProfileScreen(
     userId: String,
     onBack: () -> Unit
 ) {
-    val repository = remember { SmartAttendanceRepository() }
+    val repository = androidx.hilt.navigation.compose.hiltViewModel<RepositoryViewModel>().repository
     val scope = rememberCoroutineScope()
     val id = userId.toLongOrNull() ?: 1L
 
