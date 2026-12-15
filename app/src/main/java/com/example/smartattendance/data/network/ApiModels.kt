@@ -41,7 +41,9 @@ data class CourseDto(
 // ---- QR ----
 data class GenerateQrRequest(
     val courseId: Long,
-    val teacherId: Long
+    val teacherId: Long,
+    val latitude: Double,
+    val longitude: Double
 )
 
 data class GenerateQrResponse(

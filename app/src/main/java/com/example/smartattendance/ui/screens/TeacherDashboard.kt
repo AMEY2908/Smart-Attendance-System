@@ -53,7 +53,6 @@ fun TeacherDashboard(
     onNavigateToNotifications: () -> Unit = {},
     onLogout: () -> Unit = {}
 ) {
-    val repository = remember { SmartAttendanceRepository() }
     val closeScope = rememberCoroutineScope()
     val teacherId = userId.toLongOrNull() ?: 1L
 
@@ -61,52 +60,26 @@ fun TeacherDashboard(
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isQRValid by remember { mutableStateOf(false) }
     var timeRemaining by remember { mutableIntStateOf(60) }
-    var courses by remember {
-        mutableStateOf<List<CourseDto>>(
-            emptyList()
-        )
-    }
-    var selectedCourse by remember { mutableStateOf<CourseDto?>(null) }
-    var attendanceRecords by remember {
-        mutableStateOf<List<AttendanceRecordDto>>(
-            emptyList()
-        )
-    }
-    var isLoadingCourses by remember { mutableStateOf(true) }
-    var loadError by remember { mutableStateOf<String?>(null) }
+    val viewModel: TeacherDashboardViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val courses by viewModel::courses
+    var selectedCourse by viewModel::selectedCourse
+    val attendanceRecords by viewModel::attendanceRecords
+    val isLoadingCourses by viewModel::isLoadingCourses
+    var loadError by viewModel::loadError
+    val attendanceLoading by viewModel::attendanceLoading
+    val attendanceError by viewModel::attendanceError
+    val lastRefresh by viewModel::lastRefresh
+    LaunchedEffect(teacherId) { viewModel.load(teacherId) }
 
-    LaunchedEffect(teacherId) {
-        when (val result =
-            repository.getCoursesForTeacher(teacherId)) {
-            is ApiResult.Success -> {
-                courses = result.data
-                selectedCourse = result.data.firstOrNull()
-                loadError = null
-            }
+    var refreshRequest by remember { mutableIntStateOf(0) }
 
-            is ApiResult.Error -> loadError = result.message
-        }
-        isLoadingCourses = false
-    }
-
-    // Refresh attendance list whenever the selected course changes
-    LaunchedEffect(selectedCourse) {
-        val course = selectedCourse ?: return@LaunchedEffect
-        when (val result =
-            repository.getCourseAttendance(course.id)) {
-            is ApiResult.Success -> attendanceRecords = result.data
-            is ApiResult.Error -> { /* ignore, keep previous list */
-            }
-        }
-    }
-
-    val qrViewModel: QrSessionViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val qrViewModel: QrSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()
     val activeCourseId = selectedCourse?.id
     LaunchedEffect(activeCourseId) {
         qrBitmap = null
         isQRValid = false
         val id = activeCourseId ?: return@LaunchedEffect
-        when (val result = repository.activeQr(id)) {
+        when (val result = viewModel.activeQr(id)) {
             is ApiResult.Success -> result.data?.let { session ->
                 qrViewModel.store(id, session.expiresInSeconds)
                 qrBitmap = QRGenerator.generateQRCode(session.token, 512, 512)
@@ -129,17 +102,7 @@ fun TeacherDashboard(
         }
     }
 
-    LaunchedEffect(activeCourseId, isQRValid) {
-        val id = activeCourseId ?: return@LaunchedEffect
-        if (!isQRValid) delay(5500)
-        while (true) {
-            when (val result = repository.getCourseAttendance(id)) {
-                is ApiResult.Success -> attendanceRecords = result.data
-                is ApiResult.Error -> Unit
-            }
-            delay(5000)
-        }
-    }
+    LaunchedEffect(activeCourseId, refreshRequest, isQRValid) { viewModel.poll(activeCourseId) }
 
     Scaffold(
         topBar = {
@@ -344,7 +307,7 @@ fun TeacherDashboard(
                                         onClick = {
                                             val id = selectedCourse?.id ?: return@OutlinedButton
                                             closeScope.launch {
-                                                when (val result = repository.closeQr(id)) {
+                                                when (val result = viewModel.closeQr(id)) {
                                                     is ApiResult.Success -> if (selectedCourse?.id == id) { isQRValid = false; qrBitmap = null }
                                                     is ApiResult.Error -> loadError = result.message
                                                 }
@@ -419,7 +382,7 @@ fun TeacherDashboard(
                                             scope.launch {
                                                 isGenerating = true
                                                 when (val result =
-                                                    repository.generateQr(
+                                                    viewModel.generateQr(
                                                         course.id,
                                                         teacherId
                                                     )) {
@@ -487,7 +450,7 @@ fun TeacherDashboard(
             // Recent Attendance
             item {
                 Text(
-                    text = "Today's Attendance",
+                    text = "Course Attendance",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
@@ -526,11 +489,9 @@ fun TeacherDashboard(
                                 onClick = {
                                     menuExpanded = false
                                     rowScope.launch {
-                                        when (val result = repository.updateAttendanceStatus(record.id, statusOption)) {
+                                        when (val result = viewModel.updateAttendanceStatus(record.id, statusOption)) {
                                             is ApiResult.Success -> {
-                                                attendanceRecords = attendanceRecords.toMutableList().also {
-                                                    it[idx] = result.data
-                                                }
+                                                if (selectedCourse?.id == activeCourseId) refreshRequest++
                                             }
                                             is ApiResult.Error -> loadError = result.message
                                         }
@@ -542,7 +503,7 @@ fun TeacherDashboard(
                 }
             }
 
-            if (attendanceRecords.isEmpty()) {
+            if (attendanceRecords.isEmpty() && !attendanceLoading && attendanceError == null) {
                 item {
                     EmptyState(
                         title = "No attendance yet",
@@ -552,24 +513,15 @@ fun TeacherDashboard(
                 }
             }
 
+            item {
+                attendanceError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                lastRefresh?.let { Text("Last updated: $it", style = MaterialTheme.typography.bodySmall) }
+            }
             // Refresh Button
             item {
-                val scope = rememberCoroutineScope()
                 OutlinedButton(
-                    onClick = {
-                        val course =
-                            selectedCourse ?: return@OutlinedButton
-                        scope.launch {
-                            when (val result =
-                                repository.getCourseAttendance(course.id)) {
-                                is ApiResult.Success -> attendanceRecords =
-                                    result.data
-
-                                is ApiResult.Error -> loadError =
-                                    result.message
-                            }
-                        }
-                    },
+                    onClick = { refreshRequest++ },
+                    enabled = selectedCourse != null && !attendanceLoading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .staggeredEntrance(attendanceRecords.size + 4),
@@ -581,7 +533,7 @@ fun TeacherDashboard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Refresh Attendance")
+                    Text(if (attendanceLoading) "Refreshing…" else "Refresh Attendance")
                 }
             }
 
@@ -595,7 +547,7 @@ fun TeacherDashboard(
                         val course = selectedCourse ?: return@Button
                         exportScope.launch {
                             isExporting = true
-                            when (val result = repository.exportAttendanceCsv(course.id)) {
+                            when (val result = viewModel.exportAttendanceCsv(course.id)) {
                                 is ApiResult.Success -> {
                                     try {
                                         val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }

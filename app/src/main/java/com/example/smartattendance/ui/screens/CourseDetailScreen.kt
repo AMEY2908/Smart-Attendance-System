@@ -35,17 +35,17 @@ fun CourseDetailsScreen(
     teacherId: String,
     onBack: () -> Unit
 ) {
-    val repository = remember { SmartAttendanceRepository() }
     val scope = rememberCoroutineScope()
     val cId = courseId.toLongOrNull() ?: 0L
     val tId = teacherId.toLongOrNull() ?: 1L
 
-    var course by remember { mutableStateOf<CourseDto?>(null) }
-    var stats by remember(cId) { mutableStateOf<CourseStatsDto?>(null) }
-    var statsError by remember(cId) { mutableStateOf<String?>(null) }
+    val viewModel: CourseDetailsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val course by viewModel::course
+    val stats by viewModel::stats
+    val statsError by viewModel::statsError
+    val isLoading by viewModel::isLoading
+    val loadError by viewModel::loadError
     var refresh by remember(cId) { mutableIntStateOf(0) }
-    var isLoading by remember { mutableStateOf(true) }
-    var loadError by remember { mutableStateOf<String?>(null) }
 
     var showQRDialog by remember { mutableStateOf(false) }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -54,22 +54,15 @@ fun CourseDetailsScreen(
     var timeRemaining by remember { mutableIntStateOf(60) }
     var qrError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(cId) {
-        isLoading = true
-        when (val courseResult = repository.getCourse(cId)) {
-            is ApiResult.Success -> { course = courseResult.data; loadError = null }
-            is ApiResult.Error -> loadError = courseResult.message
-        }
-        isLoading = false
-    }
+    LaunchedEffect(cId) { viewModel.load(cId) }
 
-    val qrViewModel: QrSessionViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val qrViewModel: QrSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()
     val activeCourseId = cId
     LaunchedEffect(activeCourseId) {
         qrBitmap = null
         isQRValid = false
         val id = activeCourseId ?: return@LaunchedEffect
-        when (val result = repository.activeQr(id)) {
+        when (val result = viewModel.activeQr(id)) {
             is ApiResult.Success -> result.data?.let { session ->
                 qrViewModel.store(id, session.expiresInSeconds)
                 qrBitmap = QRGenerator.generateQRCode(session.token, 512, 512)
@@ -92,15 +85,7 @@ fun CourseDetailsScreen(
         }
     }
 
-    LaunchedEffect(cId, refresh, isQRValid) {
-        while (true) {
-            when (val result = repository.getCourseStats(cId)) {
-                is ApiResult.Success -> { stats = result.data; statsError = null }
-                is ApiResult.Error -> statsError = result.message
-            }
-            delay(5000)
-        }
-    }
+    LaunchedEffect(cId, refresh, isQRValid) { viewModel.poll(cId) }
 
     Scaffold(
         topBar = {
@@ -304,14 +289,14 @@ fun CourseDetailsScreen(
                             isGenerating = true
                             qrError = null
                             if (isQRValid) {
-                                when (val result = repository.closeQr(cId)) {
+                                when (val result = viewModel.closeQr(cId)) {
                                     is ApiResult.Success -> { isQRValid = false; qrBitmap = null }
                                     is ApiResult.Error -> qrError = result.message
                                 }
                                 isGenerating = false
                                 return@launch
                             }
-                            when (val result = repository.generateQr(cId, tId)) {
+                            when (val result = viewModel.generateQr(cId, tId)) {
                                 is ApiResult.Success -> {
                                     qrViewModel.store(cId, result.data.expiresInSeconds)
                                     qrBitmap = QRGenerator.generateQRCode(result.data.token, 512, 512)

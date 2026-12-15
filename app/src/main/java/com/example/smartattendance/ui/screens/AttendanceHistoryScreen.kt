@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -21,20 +22,12 @@ fun AttendanceHistoryScreen(
     userId: String,
     onBack: () -> Unit
 ) {
-    val repository = remember { SmartAttendanceRepository() }
-    val uid = userId.toLongOrNull() ?: 1L
-
-    var history by remember { mutableStateOf<List<com.example.smartattendance.data.network.AttendanceRecordDto>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(uid) {
-        when (val result = repository.getAttendanceHistory(uid)) {
-            is ApiResult.Success -> { history = result.data; errorMessage = null }
-            is ApiResult.Error -> errorMessage = result.message
-        }
-        isLoading = false
-    }
+    val viewModel = androidx.hilt.navigation.compose.hiltViewModel<AttendanceHistoryViewModel>()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val history = state.records
+    val isLoading = state.loading
+    val errorMessage = state.error
+    LaunchedEffect(userId) { viewModel.load(userId.toLongOrNull()) }
 
     Scaffold(
         topBar = {

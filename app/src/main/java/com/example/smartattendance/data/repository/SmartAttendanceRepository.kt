@@ -26,8 +26,10 @@ private suspend fun <T> safeCall(block: suspend () -> T): ApiResult<T> {
  * Single repository for all backend calls. Inject this (or split per-feature)
  * into ViewModels as the app grows.
  */
-class SmartAttendanceRepository(
-    private val api: ApiService = RetrofitClient.apiService
+@javax.inject.Singleton
+class SmartAttendanceRepository @javax.inject.Inject constructor(
+    private val api: ApiService,
+    private val locationRepository: LocationRepository
 ) {
 
     suspend fun login(email: String, password: String): ApiResult<LoginResponse> =
@@ -63,7 +65,8 @@ class SmartAttendanceRepository(
     suspend fun closeQr(courseId: Long): ApiResult<Unit> = safeCall { api.closeQr(courseId) }
 
     suspend fun generateQr(courseId: Long, teacherId: Long): ApiResult<GenerateQrResponse> = safeCall {
-        try { api.generateQr(GenerateQrRequest(courseId, teacherId)) }
+        val location = locationRepository.currentLocation()
+        try { api.generateQr(GenerateQrRequest(courseId, teacherId, location.latitude, location.longitude)) }
         catch (e: retrofit2.HttpException) {
             if (e.code() != 409) throw e
             val active = api.activeQr(courseId)
