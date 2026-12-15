@@ -33,39 +33,22 @@ fun ProfileScreen(
     userId: String,
     onBack: () -> Unit
 ) {
-    val repository = androidx.hilt.navigation.compose.hiltViewModel<RepositoryViewModel>().repository
-    val scope = rememberCoroutineScope()
     val id = userId.toLongOrNull() ?: 1L
 
-    var user by remember { mutableStateOf<UserDto?>(null) }
-    var isLoading by remember { mutableStateOf(true) }
-    var loadError by remember { mutableStateOf<String?>(null) }
-
-    var isEditing by remember { mutableStateOf(false) }
-    var editName by remember { mutableStateOf("") }
-    var editDepartment by remember { mutableStateOf("") }
+    val viewModel: ProfileViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val user by viewModel::user
+    val isLoading by viewModel::isLoading
+    val loadError by viewModel::loadError
+    var isEditing by viewModel::isEditing
+    var editName by viewModel::editName
+    var editDepartment by viewModel::editDepartment
+    var editPhone by viewModel::editPhone
+    val isSaving by viewModel::isSaving
+    var saveError by viewModel::saveError
     var departmentMenu by remember { mutableStateOf(false) }
-    var editPhone by remember { mutableStateOf("") }
-    var isSaving by remember { mutableStateOf(false) }
-    var saveError by remember { mutableStateOf<String?>(null) }
-
     var notificationsEnabled by remember { mutableStateOf(true) }
     var darkModeEnabled by remember { mutableStateOf(ThemeState.darkModeOverride == true) }
-
-    LaunchedEffect(id) {
-        isLoading = true
-        when (val result = repository.getUser(id)) {
-            is ApiResult.Success -> {
-                user = result.data
-                editName = result.data.name
-                editPhone = result.data.phoneNumber ?: ""
-                editDepartment = result.data.department ?: ""
-                loadError = null
-            }
-            is ApiResult.Error -> loadError = result.message
-        }
-        isLoading = false
-    }
+    LaunchedEffect(id) { viewModel.load(id) }
 
     Scaffold(
         topBar = {
@@ -180,7 +163,7 @@ fun ProfileScreen(
                                     Box {
                                         TextButton(onClick = { departmentMenu = true }) { Text("Choose department") }
                                         DropdownMenu(expanded = departmentMenu, onDismissRequest = { departmentMenu = false }) {
-                                            listOf("Computer Science", "Information Technology", "Electronics", "Mechanical Engineering", "Civil Engineering", "Custom").forEach { option ->
+                                            listOf("Computer Science", "Information Technology", "Electronics", "Electrical Engineering", "Mechanical Engineering", "Civil Engineering", "Artificial Intelligence", "Data Science", "Cyber Security", "Mathematics", "Physics", "Custom").forEach { option ->
                                                 DropdownMenuItem(text = { Text(option) }, onClick = {
                                                     editDepartment = if (option == "Custom") "" else option
                                                     departmentMenu = false
@@ -228,18 +211,7 @@ fun ProfileScreen(
                                     ) { Text("Cancel") }
                                     Button(
                                         onClick = {
-                                            scope.launch {
-                                                isSaving = true
-                                                when (val result = repository.updateUser(id, editName, editPhone, if (u.role.equals("TEACHER", true)) editDepartment.trim() else null)) {
-                                                    is ApiResult.Success -> {
-                                                        user = result.data
-                                                        isEditing = false
-                                                        saveError = null
-                                                    }
-                                                    is ApiResult.Error -> saveError = result.message
-                                                }
-                                                isSaving = false
-                                            }
+                                            viewModel.save(id, u.role.equals("TEACHER", true))
                                         },
                                         enabled = !isSaving && editName.isNotBlank(),
                                         modifier = Modifier.weight(1f)

@@ -25,7 +25,7 @@ import com.example.smartattendance.data.repository.ApiResult
 import com.example.smartattendance.data.repository.SmartAttendanceRepository
 import com.example.smartattendance.ui.components.EmptyState
 import com.example.smartattendance.ui.components.staggeredEntrance
-import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -36,21 +36,13 @@ fun NotificationsScreen(
     userId: String,
     onBack: () -> Unit
 ) {
-    val repository = androidx.hilt.navigation.compose.hiltViewModel<RepositoryViewModel>().repository
+    val viewModel = androidx.hilt.navigation.compose.hiltViewModel<NotificationsViewModel>()
     val uid = userId.toLongOrNull() ?: 1L
-    val scope = rememberCoroutineScope()
-
-    var notifications by remember { mutableStateOf<List<NotificationDto>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(uid) {
-        when (val result = repository.getNotifications(uid)) {
-            is ApiResult.Success -> { notifications = result.data; errorMessage = null }
-            is ApiResult.Error -> errorMessage = result.message
-        }
-        isLoading = false
-    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val notifications = state.items
+    val isLoading = state.loading
+    val errorMessage = state.error
+    LaunchedEffect(uid) { viewModel.load(uid) }
 
     Scaffold(
         topBar = {
@@ -64,10 +56,7 @@ fun NotificationsScreen(
                 actions = {
                     if (notifications.any { !it.isRead }) {
                         TextButton(onClick = {
-                            scope.launch {
-                                repository.markAllNotificationsRead(uid)
-                                notifications = notifications.map { it.copy(isRead = true) }
-                            }
+                            viewModel.markRead(uid)
                         }) {
                             Text("Mark all read")
                         }
@@ -124,9 +113,7 @@ fun NotificationsScreen(
                             notification = notif,
                             modifier = Modifier.staggeredEntrance(index),
                             onClick = {
-                                notifications = notifications.toMutableList().also {
-                                    it[index] = it[index].copy(isRead = true)
-                                }
+                                viewModel.markNotificationRead(index)
                             }
                         )
                     }

@@ -28,7 +28,8 @@ private suspend fun <T> safeCall(block: suspend () -> T): ApiResult<T> {
  */
 @javax.inject.Singleton
 class SmartAttendanceRepository @javax.inject.Inject constructor(
-    private val api: ApiService
+    private val api: ApiService,
+    private val locationRepository: LocationRepository
 ) {
 
     suspend fun login(email: String, password: String): ApiResult<LoginResponse> =
@@ -64,7 +65,8 @@ class SmartAttendanceRepository @javax.inject.Inject constructor(
     suspend fun closeQr(courseId: Long): ApiResult<Unit> = safeCall { api.closeQr(courseId) }
 
     suspend fun generateQr(courseId: Long, teacherId: Long): ApiResult<GenerateQrResponse> = safeCall {
-        try { api.generateQr(GenerateQrRequest(courseId, teacherId)) }
+        val location = locationRepository.currentLocation()
+        try { api.generateQr(GenerateQrRequest(courseId, teacherId, location.latitude, location.longitude)) }
         catch (e: retrofit2.HttpException) {
             if (e.code() != 409) throw e
             val active = api.activeQr(courseId)

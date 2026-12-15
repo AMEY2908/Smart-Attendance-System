@@ -70,7 +70,7 @@ fun AttendanceHistoryItem(
     courseName: String,
     date: String,
     time: String,
-    status: String = "Present",
+    status: String,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -87,7 +87,7 @@ fun AttendanceHistoryItem(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Icon(
                     imageVector = Icons.Filled.Schedule,
                     contentDescription = null,
@@ -104,12 +104,7 @@ fun AttendanceHistoryItem(
                     )
                 }
             }
-            Icon(
-                imageVector = Icons.Filled.CheckCircle,
-                contentDescription = status,
-                tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.size(20.dp)
-            )
+            StatusChip(status = status)
         }
     }
 }

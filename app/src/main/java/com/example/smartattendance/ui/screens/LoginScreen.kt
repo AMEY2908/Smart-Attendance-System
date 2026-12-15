@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -29,9 +30,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.smartattendance.data.network.RetrofitClient
-import com.example.smartattendance.data.repository.ApiResult
-import com.example.smartattendance.data.repository.SmartAttendanceRepository
 import com.example.smartattendance.ui.theme.Accent600
 import com.example.smartattendance.ui.theme.Brand600
 import com.example.smartattendance.ui.theme.Brand800
@@ -44,9 +42,16 @@ fun LoginScreen(onLoginSuccess: (String, String) -> Unit) {
     var password     by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var selectedRole by remember { mutableStateOf("student") }
-    var isLoading    by remember { mutableStateOf(false) }
-    var errorMsg     by remember { mutableStateOf<String?>(null) }
-    val repository   = androidx.hilt.navigation.compose.hiltViewModel<RepositoryViewModel>().repository
+    val viewModel = androidx.hilt.navigation.compose.hiltViewModel<LoginViewModel>()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val isLoading = state.loading
+    val errorMsg = state.error
+    LaunchedEffect(state.destination) {
+        state.destination?.let { (role, id) ->
+            viewModel.consumeDestination()
+            onLoginSuccess(role, id)
+        }
+    }
 
     // Entrance animation
     val cardSlide = remember { Animatable(80f) }
@@ -56,7 +61,6 @@ fun LoginScreen(onLoginSuccess: (String, String) -> Unit) {
         launch { cardAlpha.animateTo(1f, tween(500)) }
     }
 
-    val coroutineScope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
@@ -145,7 +149,7 @@ fun LoginScreen(onLoginSuccess: (String, String) -> Unit) {
                                 selectedRole = role
                                 email = if (role == "student") "student@college.edu" else "teacher@college.edu"
                                 password = "1234"
-                                errorMsg = null
+                                viewModel.clearError()
                             }
                         ) {
                             Text(
@@ -165,7 +169,7 @@ fun LoginScreen(onLoginSuccess: (String, String) -> Unit) {
                 // Email
                 OutlinedTextField(
                     value         = email,
-                    onValueChange = { email = it; errorMsg = null },
+                    onValueChange = { email = it; viewModel.clearError() },
                     label         = { Text("Email / Roll Number") },
                     leadingIcon   = { Icon(Icons.Default.Person, null) },
                     singleLine    = true,
@@ -179,7 +183,7 @@ fun LoginScreen(onLoginSuccess: (String, String) -> Unit) {
                 // Password
                 OutlinedTextField(
                     value         = password,
-                    onValueChange = { password = it; errorMsg = null },
+                    onValueChange = { password = it; viewModel.clearError() },
                     label         = { Text("Password") },
                     leadingIcon   = { Icon(Icons.Default.Lock, null) },
                     trailingIcon  = {
@@ -210,25 +214,7 @@ fun LoginScreen(onLoginSuccess: (String, String) -> Unit) {
 
                 Button(
                     onClick  = {
-                        if (email.isBlank() || password.isBlank()) {
-                            errorMsg = "Please fill in all fields."
-                            return@Button
-                        }
-                        coroutineScope.launch {
-                            isLoading = true
-                            when (val result = repository.login(email.trim(), password)) {
-                                is ApiResult.Success -> {
-                                    val user = result.data.user
-                                    RetrofitClient.authToken = result.data.token
-                                    isLoading = false
-                                    onLoginSuccess(user.role.lowercase(), user.id.toString())
-                                }
-                                is ApiResult.Error -> {
-                                    isLoading = false
-                                    errorMsg = result.message
-                                }
-                            }
-                        }
+                        viewModel.login(email, password)
                     },
                     enabled  = !isLoading,
                     modifier = Modifier

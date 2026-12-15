@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,40 +50,21 @@ fun StudentDashboard(
     onLogout: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    val repository = androidx.hilt.navigation.compose.hiltViewModel<RepositoryViewModel>().repository
-    val studentId = userId.toLongOrNull() ?: 1L
-
-    var courses by remember { mutableStateOf<List<CourseDto>>(emptyList()) }
-    var stats by remember { mutableStateOf<AttendanceStatsDto?>(null) }
-    var isLoadingCourses by remember { mutableStateOf(true) }
-    var loadError by remember { mutableStateOf<String?>(null) }
-    var studentName by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(studentId) {
-        isLoadingCourses = true
-        when (val result = repository.getCoursesForStudent(studentId)) {
-            is ApiResult.Success -> { courses = result.data; loadError = null }
-            is ApiResult.Error -> loadError = result.message
-        }
-        isLoadingCourses = false
-
-        when (val statsResult = repository.getAttendanceStats(studentId)) {
-            is ApiResult.Success -> stats = statsResult.data
-            is ApiResult.Error -> { /* stats are optional, ignore silently */ }
-        }
-
-        when (val userResult = repository.getUser(studentId)) {
-            is ApiResult.Success -> studentName = userResult.data.name.split(" ").firstOrNull()
-            is ApiResult.Error -> { /* greeting falls back silently */ }
-        }
-    }
+    val viewModel = androidx.hilt.navigation.compose.hiltViewModel<StudentDashboardViewModel>()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val courses = state.courses
+    val stats = state.stats
+    val isLoadingCourses = state.loading
+    val loadError = state.error
+    val studentName = state.name
+    LaunchedEffect(userId) { viewModel.load(userId.toLongOrNull()) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Hi, ${studentName ?: "there"} 👋", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(studentName?.let { "Hi, $it 👋" } ?: "Student Dashboard", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text("Let's check today's classes", style = MaterialTheme.typography.bodySmall)
                     }
                 },
@@ -129,7 +111,14 @@ fun StudentDashboard(
                     errorMessage = loadError,
                     onOpenScanner = { courseId -> onNavigateToScanner(courseId) },
                 )
-                else -> StatsTab(paddingValues = paddingValues, stats = stats)
+                else -> if (state.statsLoading && stats == null) {
+                    Box(Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                } else if (state.statsError != null) {
+                    Column(Modifier.fillMaxSize().padding(paddingValues).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(state.statsError ?: "Could not load attendance")
+                        Button(onClick = { viewModel.load(userId.toLongOrNull()) }) { Text("Retry") }
+                    }
+                } else StatsTab(paddingValues = paddingValues, stats = stats)
             }
         }
     }

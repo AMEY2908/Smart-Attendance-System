@@ -42,7 +42,8 @@ import com.example.smartattendance.ui.components.staggeredEntrance
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.concurrent.Executors
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.camera.core.ExperimentalGetImage::class)
@@ -54,8 +55,8 @@ fun QrScannerScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val repository = androidx.hilt.navigation.compose.hiltViewModel<RepositoryViewModel>().repository
-    val coroutineScope = rememberCoroutineScope()
+    val viewModel = androidx.hilt.navigation.compose.hiltViewModel<QrScannerViewModel>()
+    val state by viewModel.state.collectAsStateWithLifecycle()
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -66,14 +67,31 @@ fun QrScannerScreen(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { granted -> hasCameraPermission = granted }
 
+    var hasLocationPermission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) }
+    val locationLauncher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) {
+        hasLocationPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    }
+    val requestLocation = { locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
     LaunchedEffect(Unit) {
         if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
-    var isScanning by remember { mutableStateOf(true) }
-    var isProcessing by remember { mutableStateOf(false) }
-    var scanResult by remember { mutableStateOf<String?>(null) }
-    var scanSuccess by remember { mutableStateOf(true) }
+    val isScanning = state.message == null
+    val isProcessing = state.processing
+    val scanResult = state.message
+    val scanSuccess = state.success
+    var seconds by remember { mutableIntStateOf(5) }
+    var navigated by remember { mutableStateOf(false) }
+    val finish: () -> Unit = {
+        if (!navigated) { navigated = true; onScanComplete(scanSuccess) }
+    }
+    LaunchedEffect(scanResult, scanSuccess) {
+        if (scanResult != null && scanSuccess) {
+            seconds = 5
+            while (seconds > 0) { delay(1000); seconds-- }
+            finish()
+        }
+    }
 
     val infiniteTransition = rememberInfiniteTransition(label = "scan_line")
     val scanLineOffset by infiniteTransition.animateFloat(
@@ -124,31 +142,11 @@ fun QrScannerScreen(
                 ) {
                     Crossfade(targetState = isScanning, label = "scan_state") { scanning ->
                         if (scanning) {
-                            if (hasCameraPermission) {
+                            if (hasCameraPermission && hasLocationPermission) {
                                 Box(modifier = Modifier.fillMaxSize()) {
                                     CameraPreview(
                                         onBarcodeDetected = { value ->
-                                            if (isScanning && !isProcessing) {
-                                                isProcessing = true
-                                                coroutineScope.launch {
-                                                    when (val result = repository.scanQr(value, studentId.toLongOrNull() ?: 1L)) {
-                                                        is ApiResult.Success -> {
-                                                            val data = result.data
-                                                            isScanning = false
-                                                            scanSuccess = data.success
-                                                            scanResult = data.message + (data.courseName?.let { " — $it" } ?: "")
-                                                            onScanComplete(data.success)
-                                                        }
-                                                        is ApiResult.Error -> {
-                                                            isScanning = false
-                                                            scanSuccess = false
-                                                            scanResult = result.message
-                                                            onScanComplete(false)
-                                                        }
-                                                    }
-                                                    isProcessing = false
-                                                }
-                                            }
+                                            viewModel.scan(value, studentId.toLongOrNull())
                                         }
                                     )
 
@@ -187,6 +185,11 @@ fun QrScannerScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
+                            } else if (hasCameraPermission) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("Precise location is required to verify classroom attendance.", modifier = Modifier.padding(16.dp))
+                                    Button(onClick = requestLocation) { Text("Allow location") }
+                                }
                             } else {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(
@@ -203,12 +206,9 @@ fun QrScannerScreen(
                                     }
                                     Spacer(modifier = Modifier.height(12.dp))
                                     OutlinedButton(onClick = {
-                                        isScanning = false
-                                        scanSuccess = false
-                                        scanResult = "Camera permission denied. Ask your teacher for a manual code, or grant permission and retry."
-                                        onScanComplete(false)
+                                        onBack()
                                     }) {
-                                        Text("Continue Without Camera")
+                                        Text("Back to Dashboard")
                                     }
                                 }
                             }
@@ -227,6 +227,14 @@ fun QrScannerScreen(
                                     modifier = Modifier.padding(horizontal = 16.dp),
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                if (scanSuccess) {
+                                    Text("Returning in $seconds seconds")
+                                    Button(onClick = finish) { Text("Done") }
+                                } else {
+                                    Button(onClick = viewModel::retry) { Text("Retry") }
+                                    TextButton(onClick = finish) { Text("Back to Dashboard") }
+                                }
                             }
                         }
                     }
@@ -239,7 +247,10 @@ fun QrScannerScreen(
                             .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = androidx.compose.ui.graphics.Color.White)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(color = androidx.compose.ui.graphics.Color.White)
+                            Text(state.progress, color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.padding(12.dp))
+                        }
                     }
                 }
             }
@@ -259,7 +270,7 @@ fun QrScannerScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     InstructionRow("Make sure you're in the classroom")
                     InstructionRow("Point camera at the QR code displayed by teacher")
-                    InstructionRow("QR code expires in 60 seconds")
+                    InstructionRow("Scan before the attendance session expires")
                     InstructionRow("Location will be verified automatically")
                 }
             }
@@ -276,18 +287,30 @@ private fun CameraPreview(
     val context = LocalContext.current
     val lifecycleOwner =
         androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val currentCallback by rememberUpdatedState(onBarcodeDetected)
     val scanner = remember { BarcodeScanning.getClient() }
     val executor = remember { Executors.newSingleThreadExecutor() }
 
+    val providerFuture = remember { ProcessCameraProvider.getInstance(context) }
+    var disposed by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        onDispose {
+            disposed = true
+            if (providerFuture.isDone) runCatching { providerFuture.get().unbindAll() }
+            scanner.close()
+            executor.shutdown()
+        }
+    }
     AndroidView(
         modifier = Modifier
             .fillMaxSize()
             .clip(MaterialTheme.shapes.large),
         factory = { ctx ->
             val previewView = PreviewView(ctx)
-            val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+            val cameraProviderFuture = providerFuture
 
             cameraProviderFuture.addListener({
+                if (disposed) return@addListener
                 val cameraProvider = cameraProviderFuture.get()
 
                 val preview = Preview.Builder().build().also {
@@ -306,7 +329,7 @@ private fun CameraPreview(
                                     .addOnSuccessListener { barcodes ->
                                         for (barcode in barcodes) {
                                             if (barcode.valueType == Barcode.TYPE_TEXT || barcode.valueType == Barcode.TYPE_URL || barcode.rawValue != null) {
-                                                barcode.rawValue?.let { onBarcodeDetected(it) }
+                                                barcode.rawValue?.let { if (!disposed) currentCallback(it) }
                                             }
                                         }
                                     }
