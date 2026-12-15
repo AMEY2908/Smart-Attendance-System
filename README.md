@@ -13,6 +13,12 @@ attendance, while students can scan QR codes and track their attendance history.
 - ViewModel
 - Retrofit
 - Jetpack Navigation
+- MVVM Architecture
+- Hilt Dependency Injection
+- Kotlin Coroutines
+- CameraX
+- ML Kit Barcode Scanning
+- Fused Location Provider
 
 ### Backend
 - Java
@@ -34,13 +40,54 @@ attendance, while students can scan QR codes and track their attendance history.
 - Low-attendance email alerts.
 - Teacher and student profile management.
 
+
 ## System Architecture
 
-Android Application → Retrofit REST API → Spring Boot → PostgreSQL
+Android UI (Jetpack Compose)
+-> ViewModel
+-> Repository
+-> Retrofit REST API
+-> Spring Boot
+-> PostgreSQL
+
+Hilt is used for dependency injection across the Android application.
 
 ## Backend Repository
 
 [Smart Attendance Backend](https://github.com/AMEY2908/Smart-Attendance-Backend)
+
+---
+## What's New — v1.2.0
+
+### Architecture Improvements
+- MVVM architecture across major application screens.
+- Hilt dependency injection for repositories and ViewModels.
+- Improved separation of UI, business logic and data layers.
+- Centralized network and location management.
+- Improved UI state management and lifecycle handling.
+
+### Location-Based Attendance
+- Dynamic GPS-based attendance verification.
+- Attendance area determined by the teacher's location when generating a QR session.
+- Configurable geofence radius, with a default of 100 meters.
+- Location permission and GPS validation.
+- User-friendly location-related error messages.
+
+### QR Attendance Improvements
+- Configurable QR session validity, with a default of 180 seconds.
+- Improved QR scanning and duplicate submission prevention.
+- Attendance confirmation feedback.
+- Improved camera lifecycle management.
+- Persistent QR session recovery and countdown.
+
+### User Experience
+- Improved teacher and student dashboards.
+- Improved attendance history and status indicators.
+- Better loading, error and retry handling.
+- Expanded department selection with custom department support.
+- Improved notification and profile management.
+
+**Release Status:** Development milestone. Not intended for production deployment.
 
 ---
 
