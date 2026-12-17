@@ -9,9 +9,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.example.smartattendance.data.network.RetrofitClient
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.smartattendance.ui.theme.ThemeState
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -74,10 +79,22 @@ private fun enterRoot(): EnterTransition = fadeIn(tween(400))
 private fun exitRoot(): ExitTransition  = fadeOut(tween(300))
 
 @Composable
-fun NavGraph() {
+fun NavGraph(theme: ThemeState) {
     val navController = rememberNavController()
-    var userRole by remember { mutableStateOf<String?>(null) }
-    var userId   by remember { mutableStateOf<String?>(null) }
+    var userId   by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val signedIn by RetrofitClient.authenticated.collectAsStateWithLifecycle()
+    val entry by navController.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    LaunchedEffect(signedIn, route) {
+        if (!signedIn && route != null && route != Screen.Login.route && route != Screen.Splash.route) {
+            userId = null
+            navController.navigate(Screen.Login.route) {
+                popUpTo(navController.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
 
     NavHost(
         navController   = navController,
@@ -115,7 +132,6 @@ fun NavGraph() {
         ) {
             LoginScreen(
                 onLoginSuccess = { role, id ->
-                    userRole = role
                     userId   = id
                     val dest = if (role == "student")
                         Screen.StudentDashboard.route
@@ -136,19 +152,14 @@ fun NavGraph() {
             popEnterTransition = { enterRoot() },
             popExitTransition  = { exitRoot() },
         ) {
-            val uid = userId ?: "student_001"
+            val uid = userId ?: return@composable
             StudentDashboard(
                 userId               = uid,
                 onNavigateToHistory  = { navController.navigate(Screen.AttendanceHistory.passArgs(uid)) },
                 onNavigateToProfile  = { navController.navigate(Screen.Profile.passArgs(uid)) },
                 onNavigateToScanner  = { courseId -> navController.navigate(Screen.QrScanner.passArgs(courseId, uid)) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notifications.passArgs(uid)) },
-                onLogout             = {
-                    userRole = null; userId = null
-                    navController.navigate(Screen.Login.route) {
-                        popUpTo(Screen.StudentDashboard.route) { inclusive = true }
-                    }
-                }
+                onLogout = RetrofitClient::logout
             )
         }
 
@@ -160,18 +171,13 @@ fun NavGraph() {
             popEnterTransition = { enterRoot() },
             popExitTransition  = { exitRoot() },
         ) {
-            val uid = userId ?: "teacher_001"
+            val uid = userId ?: return@composable
             TeacherDashboard(
                 userId                    = uid,
                 onNavigateToCourseDetails = { courseId -> navController.navigate(Screen.CourseDetails.passArgs(courseId, uid)) },
                 onNavigateToProfile       = { navController.navigate(Screen.Profile.passArgs(uid)) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notifications.passArgs(uid)) },
-                onLogout                  = {
-                    userRole = null; userId = null
-                    navController.navigate(Screen.Login.route) {
-                        popUpTo(Screen.TeacherDashboard.route) { inclusive = true }
-                    }
-                }
+                onLogout = RetrofitClient::logout
             )
         }
 
@@ -218,6 +224,7 @@ fun NavGraph() {
             arguments = listOf(navArgument("userId") { type = NavType.StringType })
         ) { back ->
             ProfileScreen(
+                theme = theme,
                 userId = back.arguments?.getString("userId") ?: "",
                 onBack = { navController.popBackStack() }
             )
@@ -233,7 +240,7 @@ fun NavGraph() {
         ) { back ->
             QrScannerScreen(
                 courseId       = back.arguments?.getString("courseId") ?: "",
-                studentId      = back.arguments?.getString("studentId") ?: "1",
+                studentId      = back.arguments?.getString("studentId") ?: "",
                 onScanComplete = { navController.popBackStack() },
                 onBack         = { navController.popBackStack() }
             )

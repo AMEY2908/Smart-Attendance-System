@@ -1,5 +1,7 @@
 package com.example.smartattendance.ui.screens
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -11,7 +13,7 @@ fun AttendancePlanner(attended: Long, total: Long) {
     var target by remember { mutableIntStateOf(75) }
     Spacer(Modifier.height(12.dp))
     Text("Attendance planner (recorded lectures)", style = MaterialTheme.typography.titleSmall)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(65,75,80,85).forEach { value ->
             FilterChip(selected = target == value, onClick = { target = value }, label = { Text("$value%") })
         }

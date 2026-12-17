@@ -49,6 +49,7 @@ fun BottomNavigationBar(
     onItemClick: (Int, BottomNavItem) -> Unit,
 ) {
     NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
     ) {
         items.forEachIndexed { index, item ->
@@ -73,14 +74,14 @@ fun BottomNavigationBar(
                     ) {
                         Icon(
                             imageVector        = if (selected) item.selectedIcon else item.icon,
-                            contentDescription = item.title,
+                            contentDescription = null,
                             modifier           = Modifier
                                 .size(24.dp)
                                 .scale(iconScale)
                         )
                     }
                 },
-                label     = { Text(item.title, style = MaterialTheme.typography.labelSmall) },
+                label     = { Text(item.title, style = MaterialTheme.typography.labelMedium) },
                 colors    = NavigationBarItemDefaults.colors(
                     indicatorColor       = MaterialTheme.colorScheme.primaryContainer,
                     selectedIconColor    = MaterialTheme.colorScheme.primary,

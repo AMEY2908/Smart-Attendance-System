@@ -194,32 +194,33 @@ private fun NotificationItem(
     }
 }
 
+@Composable
 private fun notificationStyle(type: String): Triple<ImageVector, Color, Color> {
     return when (type) {
         "ATTENDANCE_MARKED" -> Triple(
             Icons.Filled.CheckCircle,
-            com.example.smartattendance.ui.theme.Green600,
-            com.example.smartattendance.ui.theme.Green50
+            MaterialTheme.colorScheme.onTertiaryContainer,
+            MaterialTheme.colorScheme.tertiaryContainer
         )
         "ATTENDANCE_MISSED" -> Triple(
             Icons.Filled.Warning,
-            com.example.smartattendance.ui.theme.Red600,
-            com.example.smartattendance.ui.theme.Red200
+            MaterialTheme.colorScheme.onErrorContainer,
+            MaterialTheme.colorScheme.errorContainer
         )
         "QR_GENERATED" -> Triple(
             Icons.Filled.QrCode,
-            com.example.smartattendance.ui.theme.Brand600,
-            com.example.smartattendance.ui.theme.Brand100
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            MaterialTheme.colorScheme.primaryContainer
         )
         "SESSION_EXPIRING" -> Triple(
             Icons.Filled.NotificationsActive,
-            com.example.smartattendance.ui.theme.Amber600,
-            com.example.smartattendance.ui.theme.Amber200
+            MaterialTheme.colorScheme.onSecondaryContainer,
+            MaterialTheme.colorScheme.secondaryContainer
         )
         else -> Triple(
             Icons.Filled.Info,
-            com.example.smartattendance.ui.theme.Brand600,
-            com.example.smartattendance.ui.theme.Brand100
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            MaterialTheme.colorScheme.primaryContainer
         )
     }
 }

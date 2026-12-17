@@ -1,13 +1,15 @@
 package com.example.smartattendance.data.network
 
 // ---- Auth ----
-data class LoginRequest(
+class RefreshRequest(val refreshToken: String)
+class LoginRequest(
     val email: String,
     val password: String
 )
 
-data class LoginResponse(
+class LoginResponse(
     val token: String,
+    val refreshToken: String,
     val user: UserDto
 )
 
@@ -39,20 +41,25 @@ data class CourseDto(
 )
 
 // ---- QR ----
-data class GenerateQrRequest(
+class GenerateQrRequest(
+    val accuracyMeters: Float,
+    val capturedAtMs: Long,
     val courseId: Long,
     val teacherId: Long,
     val latitude: Double,
     val longitude: Double
 )
 
-data class GenerateQrResponse(
+class GenerateQrResponse(
     val token: String,
     val expiresInSeconds: Long,
     val expiresAt: String
 )
 
-data class ScanQrRequest(
+class ScanQrRequest(
+    val courseId: Long,
+    val accuracyMeters: Float,
+    val capturedAtMs: Long,
     val token: String,
     val studentId: Long,
     val latitude: Double? = null,

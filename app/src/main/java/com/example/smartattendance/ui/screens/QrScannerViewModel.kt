@@ -18,10 +18,10 @@ data class QrScanState(val processing: Boolean = false, val message: String? = n
 class QrScannerViewModel @Inject constructor(private val repository: SmartAttendanceRepository, private val locationRepository: LocationRepository) : ViewModel() {
     private val _state = MutableStateFlow(QrScanState())
     val state = _state.asStateFlow()
-    fun scan(token: String, studentId: Long?) {
+    fun scan(token: String, studentId: Long?, courseId: Long?) {
         val old = _state.value
         if (old.processing || old.message != null) return
-        if (studentId == null) { _state.value = QrScanState(message = "Invalid student session. Please log in again."); return }
+        if (studentId == null || courseId == null) { _state.value = QrScanState(message = "Invalid student session. Please log in again."); return }
         _state.value = QrScanState(processing = true)
         viewModelScope.launch {
             val location = try { locationRepository.currentLocation() } catch (e: CancellationException) { throw e } catch (e: Exception) {
@@ -29,7 +29,7 @@ class QrScannerViewModel @Inject constructor(private val repository: SmartAttend
                 return@launch
             }
             _state.value = QrScanState(processing = true, progress = "Recording attendance…")
-            _state.value = when (val result = repository.scanQr(token, studentId, location.latitude, location.longitude)) {
+            _state.value = when (val result = repository.scanQr(token, studentId, courseId, location)) {
                 is ApiResult.Success -> QrScanState(message = result.data.message + (result.data.courseName?.let { " — $it" } ?: ""), success = result.data.success)
                 is ApiResult.Error -> QrScanState(message = result.message)
             }

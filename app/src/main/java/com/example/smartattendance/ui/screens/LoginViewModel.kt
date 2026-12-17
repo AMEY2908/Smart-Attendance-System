@@ -29,7 +29,7 @@ class LoginViewModel @Inject constructor(private val repository: SmartAttendance
         viewModelScope.launch {
             _state.value = when (val result = repository.login(email.trim(), password)) {
                 is ApiResult.Success -> {
-                    RetrofitClient.authToken = result.data.token
+                    RetrofitClient.signIn(result.data)
                     LoginUiState(destination = result.data.user.role.lowercase() to result.data.user.id.toString())
                 }
                 is ApiResult.Error -> LoginUiState(error = result.message)

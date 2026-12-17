@@ -7,6 +7,12 @@ plugins {
 //    alias(libs.plugins.google.services)
 }
 
+val releaseEndpoint = providers.gradleProperty("ATTENDANCE_API_URL")
+    .orElse("https://attendance.invalid/").get()
+require(Regex("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/").matches(releaseEndpoint)) {
+    "ATTENDANCE_API_URL must be an HTTPS origin ending in /"
+}
+
 android {
     namespace = "com.example.smartattendance"
     compileSdk=35
@@ -23,8 +29,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "API_URL", "\"http://127.0.0.1:8080/\"")
+        }
         release {
-            isMinifyEnabled = false
+            buildConfigField("String", "API_URL", "\"$releaseEndpoint\"")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -37,6 +48,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     kotlinOptions {
         jvmTarget = "17"
@@ -67,7 +79,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.zxing.core)
 
-    implementation("androidx.navigation:navigation-compose:2.7.7")
+
 
     // Google Location Services
     implementation(libs.play.services.location)
@@ -94,7 +106,7 @@ dependencies {
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+
 }
 
 kapt { correctErrorTypes = true }

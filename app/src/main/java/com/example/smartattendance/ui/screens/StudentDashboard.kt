@@ -12,10 +12,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,17 +27,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.smartattendance.data.network.AttendanceStatsDto
 import com.example.smartattendance.data.network.CourseDto
-import com.example.smartattendance.data.repository.ApiResult
-import com.example.smartattendance.data.repository.SmartAttendanceRepository
 import com.example.smartattendance.navigation.BottomNavigationBar
 import com.example.smartattendance.navigation.StudentNavItems
 import com.example.smartattendance.ui.components.staggeredEntrance
-import com.example.smartattendance.ui.theme.Accent600
-import com.example.smartattendance.ui.theme.Amber600
-import com.example.smartattendance.ui.theme.Brand400
+import com.example.smartattendance.ui.theme.Brand800
 import com.example.smartattendance.ui.theme.Brand600
-import com.example.smartattendance.ui.theme.Green200
-import com.example.smartattendance.ui.theme.Green600
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,7 +43,7 @@ fun StudentDashboard(
     onNavigateToNotifications: () -> Unit = {},
     onLogout: () -> Unit = {}
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val viewModel = androidx.hilt.navigation.compose.hiltViewModel<StudentDashboardViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val courses = state.courses
@@ -64,12 +58,12 @@ fun StudentDashboard(
             TopAppBar(
                 title = {
                     Column {
-                        Text(studentName?.let { "Hi, $it 👋" } ?: "Student Dashboard", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("Let's check today's classes", style = MaterialTheme.typography.bodySmall)
+                        Text(studentName?.let { "Hi, $it" } ?: "Student Dashboard", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Student workspace", style = MaterialTheme.typography.bodySmall)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                    containerColor = MaterialTheme.colorScheme.background
                 ),
                 actions = {
                     IconButton(onClick = onNavigateToNotifications) {
@@ -109,6 +103,7 @@ fun StudentDashboard(
                     courses = courses,
                     isLoading = isLoadingCourses,
                     errorMessage = loadError,
+                    onRetry = { viewModel.load(userId.toLongOrNull()) },
                     onOpenScanner = { courseId -> onNavigateToScanner(courseId) },
                 )
                 else -> if (state.statsLoading && stats == null) {
@@ -124,177 +119,86 @@ fun StudentDashboard(
     }
 }
 
-private val courseGradients = listOf(
-    Brush.linearGradient(listOf(Brand600, Accent600)),
-    Brush.linearGradient(listOf(Accent600, Color(0xFFEC4899))),
-    Brush.linearGradient(listOf(Green600, Brand400)),
-    Brush.linearGradient(listOf(Amber600, Color(0xFFEF4444))),
-)
-
 @Composable
 private fun CoursesTab(
     paddingValues: PaddingValues,
     courses: List<CourseDto>,
     isLoading: Boolean,
     errorMessage: String?,
-    onOpenScanner: (String) -> Unit,
+    onRetry: () -> Unit,
+    onOpenScanner: (String) -> Unit
 ) {
     if (isLoading) {
-        Box(
-            modifier = Modifier.fillMaxSize().padding(paddingValues),
-            contentAlignment = Alignment.Center
-        ) {
+        Box(Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
         return
     }
-
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(paddingValues)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = Modifier.fillMaxSize().padding(paddingValues),
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (errorMessage != null) {
             item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .staggeredEntrance(0),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.WifiOff, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text("Couldn't reach server", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
-                            Text(errorMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .staggeredEntrance(1),
-                shape = MaterialTheme.shapes.large,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(Brand600, Accent600)))
-                        .padding(16.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = Color.White)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Mark Attendance", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                        Text("Tap a course below, then scan the QR shown by your teacher", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
-                    }
-                }
-            }
-        }
-
-        item {
-            Text(
-                "Your Courses",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .staggeredEntrance(2)
-            )
-        }
-
-        if (courses.isEmpty()) {
-            item {
                 com.example.smartattendance.ui.components.EmptyState(
-                    title = "No courses yet",
-                    message = "You're not enrolled in any courses, or the server has no data.",
-                    modifier = Modifier.staggeredEntrance(3)
+                    title = "Couldn’t load courses", message = errorMessage,
+                    actionText = "Retry", onAction = onRetry
                 )
             }
-        }
-
-        items(courses.size) { idx ->
-            val course = courses[idx]
-            val gradient = courseGradients[idx % courseGradients.size]
-
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .staggeredEntrance(idx + 3),
-                shape = MaterialTheme.shapes.large,
-                onClick = { onOpenScanner(course.id.toString()) }
-            ) {
+        } else if (courses.isEmpty()) {
+            item {
+                com.example.smartattendance.ui.components.EmptyState(
+                    title = "No courses yet", message = "Your courses will appear here after enrollment."
+                )
+            }
+        } else {
+            item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                        .background(Brush.linearGradient(listOf(Brand800, Brand600)))
+                        .padding(22.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Colorful accent strip
-                    Box(
-                        modifier = Modifier
-                            .width(8.dp)
-                            .height(78.dp)
-                            .background(gradient)
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(gradient),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = Color.White)
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(course.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                                Text(course.code, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(
-                                    "${course.dayOfWeek ?: "Monday"} • ${course.startTime ?: "09:00"} - ${course.endTime ?: "10:30"}",
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                        }
+                    Icon(Icons.Default.QrCodeScanner, null, Modifier.size(42.dp), tint = Color.White)
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text("Mark attendance", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Choose a course, then scan your teacher’s QR code.",
+                            style = MaterialTheme.typography.bodyMedium, color = Color.White)
                     }
                 }
             }
-
+            item {
+                Text("My courses (${courses.size})", style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(top = 10.dp))
+            }
         }
-
-        item { Spacer(modifier = Modifier.height(8.dp)) }
+        items(courses.size, key = { courses[it].id }) { index ->
+            val course = courses[index]
+            val colors = MaterialTheme.colorScheme
+            Card(
+                onClick = { onOpenScanner(course.id.toString()) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = colors.surface),
+                border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(course.code, style = MaterialTheme.typography.labelMedium, color = colors.primary)
+                        Text(course.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(course.scheduleLabel(), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Surface(shape = MaterialTheme.shapes.medium, color = colors.primaryContainer) {
+                        Icon(Icons.Default.QrCodeScanner, "Scan for ${course.name}", Modifier.padding(12.dp))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -318,7 +222,7 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(Brand600, Accent600, Color(0xFFEC4899))))
+                        .background(Brush.linearGradient(listOf(Brand800, Brand600)))
                         .padding(20.dp)
                 ) {
                     Column(
@@ -351,9 +255,9 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
                     .staggeredEntrance(1),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                StatTile("Present", "${stats?.presentCount ?: 0}", Icons.Default.CheckCircle, Green600, Green200, Modifier.weight(1f))
-                StatTile("Absent", "${stats?.absentCount ?: 0}", Icons.Default.Cancel, MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.errorContainer, Modifier.weight(1f))
-                StatTile("Total", "${stats?.totalSessions ?: 0}", Icons.Default.CalendarMonth, Brand600, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f))
+                StatTile("Present", "${stats?.presentCount ?: 0}", Icons.Default.CheckCircle, MaterialTheme.colorScheme.onTertiaryContainer, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
+                StatTile("Absent", "${stats?.absentCount ?: 0}", Icons.Default.Cancel, MaterialTheme.colorScheme.onErrorContainer, MaterialTheme.colorScheme.errorContainer, Modifier.weight(1f))
+                StatTile("Total", "${stats?.totalSessions ?: 0}", Icons.Default.CalendarMonth, MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f))
             }
         }
 
@@ -384,9 +288,9 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
             val course = perCourse[idx]
             val pct = (course.percentage / 100.0).toFloat()
             val barColor = when {
-                pct >= 0.85f -> Green600
-                pct >= 0.70f -> Brand600
-                else -> Amber600
+                pct >= 0.85f -> MaterialTheme.colorScheme.tertiary
+                pct >= 0.70f -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.secondary
             }
             Card(
                 modifier = Modifier
@@ -399,7 +303,7 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(course.courseName, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                        Text(course.courseName, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
                         Text("${course.attended}/${course.total}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(modifier = Modifier.height(8.dp))

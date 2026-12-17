@@ -15,9 +15,9 @@ fun StatusChip(
     modifier: Modifier = Modifier
 ) {
     val (backgroundColor, textColor) = when (status.lowercase()) {
-        "present" -> com.example.smartattendance.ui.theme.Green50 to com.example.smartattendance.ui.theme.Green600
-        "absent"  -> com.example.smartattendance.ui.theme.Red200 to com.example.smartattendance.ui.theme.Red600
-        "late"    -> com.example.smartattendance.ui.theme.Amber200 to com.example.smartattendance.ui.theme.Amber600
+        "present" -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        "absent"  -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        "late"    -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
         else      -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
 

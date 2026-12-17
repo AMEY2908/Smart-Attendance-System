@@ -6,7 +6,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import com.example.smartattendance.ui.theme.ThemeMode
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
@@ -31,6 +34,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ProfileScreen(
     userId: String,
+    theme: ThemeState,
     onBack: () -> Unit
 ) {
     val id = userId.toLongOrNull() ?: 1L
@@ -47,7 +51,6 @@ fun ProfileScreen(
     var saveError by viewModel::saveError
     var departmentMenu by remember { mutableStateOf(false) }
     var notificationsEnabled by remember { mutableStateOf(true) }
-    var darkModeEnabled by remember { mutableStateOf(ThemeState.darkModeOverride == true) }
     LaunchedEffect(id) { viewModel.load(id) }
 
     Scaffold(
@@ -85,6 +88,7 @@ fun ProfileScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Couldn't load profile", fontWeight = FontWeight.Bold)
                     Text(loadError ?: "", style = MaterialTheme.typography.bodySmall)
+                    AppearancePicker(theme.mode, theme::select)
                 }
             }
 
@@ -247,15 +251,8 @@ fun ProfileScreen(
                                     checked = notificationsEnabled,
                                     onCheckedChange = { notificationsEnabled = it }
                                 )
-                                SwitchListItem(
-                                    icon = Icons.Default.DarkMode,
-                                    title = "Dark Mode",
-                                    checked = darkModeEnabled,
-                                    onCheckedChange = {
-                                        darkModeEnabled = it
-                                        ThemeState.darkModeOverride = it
-                                    }
-                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                AppearancePicker(theme.mode, theme::select)
                             }
                         }
                     }
@@ -305,4 +302,29 @@ private fun SwitchListItem(
         headlineContent = { Text(title) },
         trailingContent = { Switch(checked = checked, onCheckedChange = onCheckedChange) }
     )
+}
+
+@Composable
+private fun AppearancePicker(mode: ThemeMode, select: (ThemeMode) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(16.dp).selectableGroup()) {
+        Text("Appearance", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "System follows your device settings.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        ThemeMode.entries.forEach { option ->
+            val selected = mode == option
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .selectable(selected, role = Role.RadioButton, onClick = { select(option) }),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected, onClick = null)
+                Spacer(Modifier.width(12.dp))
+                Text(option.name.lowercase().replaceFirstChar { it.uppercase() })
+            }
+        }
+    }
 }

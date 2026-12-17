@@ -54,6 +54,7 @@ fun CourseDetailsScreen(
     var timeRemaining by remember { mutableIntStateOf(60) }
     var qrError by remember { mutableStateOf<String?>(null) }
 
+    val hasLocationOrRequest = rememberLocationPermission { qrError = it }
     LaunchedEffect(cId) { viewModel.load(cId) }
 
     val qrViewModel: QrSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()
@@ -193,7 +194,7 @@ fun CourseDetailsScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         ScheduleStat("Day", c.dayOfWeek ?: "—")
-                                        ScheduleStat("Time", if (c.startTime != null) "${c.startTime}-${c.endTime}" else "—")
+                                        ScheduleStat("Time", listOfNotNull(c.startTime, c.endTime).joinToString(" – ").ifBlank { "—" })
                                         ScheduleStat("Room", c.roomNumber ?: "—")
                                     }
 
@@ -285,6 +286,7 @@ fun CourseDetailsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        if (!isQRValid && !hasLocationOrRequest()) return@TextButton
                         scope.launch {
                             isGenerating = true
                             qrError = null

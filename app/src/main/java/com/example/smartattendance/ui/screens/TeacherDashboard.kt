@@ -1,6 +1,14 @@
 package com.example.smartattendance.ui.screens
 
 import android.graphics.Bitmap
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -59,7 +67,8 @@ fun TeacherDashboard(
     var selectedTab by remember { mutableIntStateOf(0) }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isQRValid by remember { mutableStateOf(false) }
-    var timeRemaining by remember { mutableIntStateOf(60) }
+    var timeRemaining by remember { mutableIntStateOf(0) }
+    var initialSeconds by remember { mutableIntStateOf(0) }
     val viewModel: TeacherDashboardViewModel = androidx.hilt.navigation.compose.hiltViewModel()
     val courses by viewModel::courses
     var selectedCourse by viewModel::selectedCourse
@@ -69,6 +78,7 @@ fun TeacherDashboard(
     val attendanceLoading by viewModel::attendanceLoading
     val attendanceError by viewModel::attendanceError
     val lastRefresh by viewModel::lastRefresh
+    val hasLocationOrRequest = rememberLocationPermission { loadError = it }
     LaunchedEffect(teacherId) { viewModel.load(teacherId) }
 
     var refreshRequest by remember { mutableIntStateOf(0) }
@@ -83,6 +93,7 @@ fun TeacherDashboard(
             is ApiResult.Success -> result.data?.let { session ->
                 qrViewModel.store(id, session.expiresInSeconds)
                 qrBitmap = QRGenerator.generateQRCode(session.token, 512, 512)
+                initialSeconds = session.expiresInSeconds.toInt()
                 timeRemaining = qrViewModel.remaining(id)
                 isQRValid = timeRemaining > 0
             }
@@ -110,18 +121,18 @@ fun TeacherDashboard(
                 title = {
                     Column {
                         Text(
-                            "Teacher Dashboard",
+                            "Teacher dashboard",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Generate QR & track attendance",
+                            "Class sessions",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                    containerColor = MaterialTheme.colorScheme.background
                 ),
                 actions = {
                     IconButton(onClick = onNavigateToNotifications) {
@@ -163,6 +174,21 @@ fun TeacherDashboard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (isLoadingCourses) {
+                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                return@LazyColumn
+            }
+            if (courses.isEmpty()) {
+                item {
+                    EmptyState(
+                        title = if (loadError == null) "No courses assigned" else "Couldn’t load courses",
+                        message = loadError ?: "Assigned courses will appear here.",
+                        actionText = "Retry",
+                        onAction = { closeScope.launch { viewModel.load(teacherId) } }
+                    )
+                }
+                return@LazyColumn
+            }
             // Course Selection
             item {
                 Card(
@@ -173,39 +199,38 @@ fun TeacherDashboard(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Select Course",
+                            text = "Choose a course",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(10.dp))
 
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(
-                                8.dp
-                            )
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             courses.forEach { course ->
                                 FilterChip(
                                     selected = selectedCourse?.id == course.id,
                                     onClick = {
-                                        selectedCourse = course
-                                        if (isQRValid) {
+                                        if (selectedCourse?.id != course.id) {
+                                            loadError = null
                                             isQRValid = false
                                             qrBitmap = null
+                                            selectedCourse = course
                                         }
                                     },
-                                    label = {
-                                        Text(
-                                            course.name.split(" ")
-                                                .first()
-                                        )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = Brand600,
-                                        selectedLabelColor = Color.White
-                                    )
+                                    label = { Text(course.code) }
                                 )
                             }
+                        }
+                        selectedCourse?.let {
+                            Text(it.name, style = MaterialTheme.typography.titleLarge)
+                            Text(it.scheduleLabel(), style = MaterialTheme.typography.bodySmall)
+                        }
+                        loadError?.let {
+                            Spacer(Modifier.height(10.dp))
+                            Text(it, color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -284,7 +309,7 @@ fun TeacherDashboard(
                                         )
                                     )
                                     LinearProgressIndicator(
-                                        progress = { timeRemaining / 60f },
+                                        progress = { qrProgress(timeRemaining, initialSeconds) },
                                         modifier = Modifier
                                             .fillMaxWidth(0.8f)
                                             .height(6.dp)
@@ -356,7 +381,7 @@ fun TeacherDashboard(
                                         )
                                     )
                                     Text(
-                                        text = "No Active QR Code",
+                                        text = "Ready for attendance",
                                         style = MaterialTheme.typography.titleSmall,
                                         color = Color.White.copy(alpha = 0.85f)
                                     )
@@ -368,7 +393,7 @@ fun TeacherDashboard(
 
                                     val scope =
                                         rememberCoroutineScope()
-                                    var isGenerating by remember {
+                                    var isGenerating by remember(activeCourseId) {
                                         mutableStateOf(
                                             false
                                         )
@@ -379,6 +404,8 @@ fun TeacherDashboard(
                                             val course =
                                                 selectedCourse
                                                     ?: return@Button
+                                            if (!hasLocationOrRequest()) return@Button
+                                            loadError = null
                                             scope.launch {
                                                 isGenerating = true
                                                 when (val result =
@@ -395,10 +422,9 @@ fun TeacherDashboard(
                                                                 400,
                                                                 400
                                                             )
-                                                        isQRValid =
-                                                            true
-                                                        timeRemaining =
-                                                            result.data.expiresInSeconds.toInt()
+                                                        initialSeconds = result.data.expiresInSeconds.toInt()
+                                                        timeRemaining = qrViewModel.remaining(course.id)
+                                                        isQRValid = timeRemaining > 0
                                                     }
 
                                                     is ApiResult.Error -> {
@@ -438,7 +464,7 @@ fun TeacherDashboard(
                                                 6.dp
                                             )
                                         )
-                                        Text("Generate / View Active QR")
+                                        Text("Start QR session")
                                     }
                                 }
                             }
@@ -450,7 +476,7 @@ fun TeacherDashboard(
             // Recent Attendance
             item {
                 Text(
-                    text = "Course Attendance",
+                    text = "Course attendance",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
@@ -567,7 +593,7 @@ fun TeacherDashboard(
                                             android.content.Intent.createChooser(shareIntent, "Share attendance report")
                                         )
                                     } catch (e: Exception) {
-                                        loadError = "Export failed: ${e.message}"
+                                        loadError = "Unable to share the report. Please retry."
                                     }
                                 }
                                 is ApiResult.Error -> loadError = result.message
@@ -600,5 +626,21 @@ fun TeacherDashboard(
 
             item { Spacer(modifier = Modifier.height(8.dp)) }
         }
+    }
+}
+
+@Composable
+internal fun rememberLocationPermission(onResult: (String?) -> Unit): () -> Boolean {
+    val context = LocalContext.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        onResult(if (it[Manifest.permission.ACCESS_FINE_LOCATION] == true)
+            "Precise location enabled. Tap again to start the session."
+            else "Allow precise location to set the classroom attendance area.")
+    }
+    return {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) permission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+        granted
     }
 }

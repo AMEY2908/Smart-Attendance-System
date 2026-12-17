@@ -17,8 +17,10 @@ private suspend fun <T> safeCall(block: suspend () -> T): ApiResult<T> {
         ApiResult.Error(message?.takeIf { it.isNotBlank() } ?: "Request failed (${e.code()})")
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
+    } catch (e: IllegalStateException) {
+        ApiResult.Error(e.message ?: "Cannot complete this request.")
     } catch (e: Exception) {
-        ApiResult.Error(e.message ?: "Network error. Check your connection.")
+        ApiResult.Error("Request failed. Check your connection and retry.")
     }
 }
 
@@ -66,7 +68,7 @@ class SmartAttendanceRepository @javax.inject.Inject constructor(
 
     suspend fun generateQr(courseId: Long, teacherId: Long): ApiResult<GenerateQrResponse> = safeCall {
         val location = locationRepository.currentLocation()
-        try { api.generateQr(GenerateQrRequest(courseId, teacherId, location.latitude, location.longitude)) }
+        try { api.generateQr(GenerateQrRequest(location.accuracy, location.time, courseId, teacherId, location.latitude, location.longitude)) }
         catch (e: retrofit2.HttpException) {
             if (e.code() != 409) throw e
             val active = api.activeQr(courseId)
@@ -75,8 +77,8 @@ class SmartAttendanceRepository @javax.inject.Inject constructor(
         }
     }
 
-    suspend fun scanQr(token: String, studentId: Long, lat: Double? = null, lng: Double? = null): ApiResult<ScanQrResponse> =
-        safeCall { api.scanQr(ScanQrRequest(token, studentId, lat, lng)) }
+    suspend fun scanQr(token: String, studentId: Long, courseId: Long, fix: android.location.Location): ApiResult<ScanQrResponse> =
+        safeCall { api.scanQr(ScanQrRequest(courseId, fix.accuracy, fix.time, token, studentId, fix.latitude, fix.longitude)) }
 
     suspend fun getAttendanceHistory(studentId: Long): ApiResult<List<AttendanceRecordDto>> =
         safeCall { api.getAttendanceHistory(studentId) }

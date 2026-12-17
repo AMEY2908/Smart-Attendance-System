@@ -146,7 +146,7 @@ fun QrScannerScreen(
                                 Box(modifier = Modifier.fillMaxSize()) {
                                     CameraPreview(
                                         onBarcodeDetected = { value ->
-                                            viewModel.scan(value, studentId.toLongOrNull())
+                                            viewModel.scan(value, studentId.toLongOrNull(), courseId.toLongOrNull())
                                         }
                                     )
 
@@ -350,7 +350,6 @@ private fun CameraPreview(
                         lifecycleOwner, cameraSelector, preview, imageAnalysis
                     )
                 } catch (e: Exception) {
-                    e.printStackTrace()
                 }
             }, ContextCompat.getMainExecutor(ctx))
 

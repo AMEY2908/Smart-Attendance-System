@@ -28,13 +28,20 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant         = LightSurfaceVariant,
     onSurfaceVariant       = LightOnSurfaceVariant,
     outline                = LightOutline,
-    error                  = Red600,
+    outlineVariant         = Color(0xFFD6E2E6),
+    surfaceContainerLowest = LightSurface,
+    surfaceContainerLow    = LightSurface,
+    surfaceContainer       = Color(0xFFECF3F5),
+    surfaceContainerHigh   = Color(0xFFECF3F5),
+    surfaceContainerHighest = LightSurfaceVariant,
+    surfaceTint            = LightPrimary,
+    error                  = Color(0xFFB12839),
     onError                = Color.White,
-    errorContainer         = Red200,
+    errorContainer         = Color(0xFFFFDADF),
     onErrorContainer       = Color(0xFF7F1D1D),
-    tertiary               = Green600,
+    tertiary               = Color(0xFF22693F),
     onTertiary             = Color.White,
-    tertiaryContainer      = Green200,
+    tertiaryContainer      = Color(0xFFCEF5D9),
     onTertiaryContainer    = Color(0xFF14532D),
 )
 
@@ -54,14 +61,21 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant         = DarkSurfaceVariant,
     onSurfaceVariant       = DarkOnSurfaceVariant,
     outline                = DarkOutline,
-    error                  = Red200,
+    outlineVariant         = Color(0xFF344B54),
+    surfaceContainerLowest = DarkSurface,
+    surfaceContainerLow    = DarkSurface,
+    surfaceContainer       = Color(0xFF1C3039),
+    surfaceContainerHigh   = Color(0xFF1C3039),
+    surfaceContainerHighest = DarkSurfaceVariant,
+    surfaceTint            = DarkPrimary,
+    error                  = Color(0xFFFFDADF),
     onError                = Color(0xFF7F1D1D),
-    errorContainer         = Red600,
-    onErrorContainer       = Red200,
-    tertiary               = Color(0xFF4ADE80),
+    errorContainer         = Color(0xFF61212C),
+    onErrorContainer       = Color(0xFFFFDADF),
+    tertiary               = Color(0xFF90E3AA),
     onTertiary             = Color(0xFF052E16),
-    tertiaryContainer      = Green600,
-    onTertiaryContainer    = Green200,
+    tertiaryContainer      = Color(0xFF174831),
+    onTertiaryContainer    = Color(0xFFCEF5D9),
 )
 
 @Composable
@@ -75,7 +89,10 @@ fun SmartAttendanceTheme(
         SideEffect {
             val window = (view.context as Activity).window
             window.statusBarColor = Color.Transparent.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
+            }
         }
     }
     MaterialTheme(

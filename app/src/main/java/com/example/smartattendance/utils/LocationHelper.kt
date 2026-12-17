@@ -34,7 +34,6 @@ class LocationHelper(private val context: Context) {
                     }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
             null
         }
     }

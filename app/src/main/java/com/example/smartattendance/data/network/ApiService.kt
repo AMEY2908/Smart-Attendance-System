@@ -9,6 +9,12 @@ interface  ApiService {
     @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): LoginResponse
 
+    @POST("api/auth/refresh")
+    fun refresh(@Body body: RefreshRequest): retrofit2.Call<LoginResponse>
+
+    @POST("api/auth/logout")
+    fun logout(@Body body: RefreshRequest): retrofit2.Call<Void>
+
     // ---- Users ----
     @GET("api/users/{id}")
     suspend fun getUser(@Path("id") id: Long): UserDto
