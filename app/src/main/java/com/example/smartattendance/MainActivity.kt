@@ -17,6 +17,7 @@ import com.example.smartattendance.ui.theme.ThemeState
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        OfflineStore.init(applicationContext)
         enableEdgeToEdge()
         val theme = ThemeState(getSharedPreferences("appearance", MODE_PRIVATE))
         setContent {

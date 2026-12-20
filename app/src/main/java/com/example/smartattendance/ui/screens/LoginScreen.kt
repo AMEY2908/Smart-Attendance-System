@@ -52,6 +52,7 @@ fun LoginScreen(onLoginSuccess: (String, String) -> Unit) {
         }
         Spacer(Modifier.height(16.dp))
         Text("Smart Attendance", style = MaterialTheme.typography.headlineMedium)
+        OfflineAccess()
         Spacer(Modifier.height(28.dp))
         Surface(
             modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),

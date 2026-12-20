@@ -1,4 +1,5 @@
 package com.example.smartattendance.data.network
+import com.example.smartattendance.OfflineStore
 
 import com.example.smartattendance.BuildConfig
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +41,7 @@ object RetrofitClient {
 
     @Synchronized
     fun signIn(response: LoginResponse) {
+        OfflineStore.clear()
         session.set(Session(Any(), response.token, response.refreshToken))
         signedIn.value = true
     }
@@ -47,6 +49,7 @@ object RetrofitClient {
     @Synchronized
     fun logout() {
         val old = session.getAndSet(null) ?: return
+        OfflineStore.clear()
         signedIn.value = false
         auth.logout(RefreshRequest(old.refresh)).enqueue(object : Callback<Void> {
             override fun onResponse(call: Call<Void>, response: Response<Void>) {

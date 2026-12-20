@@ -4,10 +4,18 @@ import okhttp3.ResponseBody
 import retrofit2.http.*
 
 interface  ApiService {
+    @GET("api/account/devices") suspend fun devices(): List<DeviceDto>
+    @DELETE("api/account/devices/{id}") suspend fun removeDevice(@Path("id") id:String): Unit
+    @DELETE("api/account/devices") suspend fun removeOthers(): Unit
+    @GET("api/account/overview") suspend fun overview(): OverviewDto
+    @GET("api/desk/days") suspend fun days(): List<DayDto>
+    @GET("api/desk/requests") suspend fun tickets(): List<TicketDto>
+    @POST("api/desk/requests") suspend fun submitTicket(@Body body: TicketRequest): Unit
+    @POST("api/desk/requests/{id}") suspend fun decideTicket(@Path("id") id: Long, @Body body: DecisionRequest): Unit
 
     // ---- Auth ----
     @POST("api/auth/login")
-    suspend fun login(@Body request: LoginRequest): LoginResponse
+    suspend fun login(@Body request: LoginRequest, @Header("X-Device-Label") device:String = (android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL).replace(Regex("[^a-zA-Z0-9 ._()-]"),"_").take(96)): LoginResponse
 
     @POST("api/auth/refresh")
     fun refresh(@Body body: RefreshRequest): retrofit2.Call<LoginResponse>

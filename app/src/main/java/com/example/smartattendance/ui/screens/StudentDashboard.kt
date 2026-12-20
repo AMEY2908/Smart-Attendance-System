@@ -66,6 +66,7 @@ fun StudentDashboard(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
                 actions = {
+                    DeskButton(false)
                     IconButton(onClick = onNavigateToNotifications) {
                         Icon(Icons.Default.Notifications, contentDescription = "Notifications")
                     }

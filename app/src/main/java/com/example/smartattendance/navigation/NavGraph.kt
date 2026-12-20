@@ -133,7 +133,7 @@ fun NavGraph(theme: ThemeState) {
             LoginScreen(
                 onLoginSuccess = { role, id ->
                     userId   = id
-                    val dest = if (role == "student")
+                    val dest = if (role == "admin") "admin_overview" else if (role == "student")
                         Screen.StudentDashboard.route
                     else
                         Screen.TeacherDashboard.route
@@ -144,6 +144,7 @@ fun NavGraph(theme: ThemeState) {
             )
         }
 
+        composable("admin_overview") { com.example.smartattendance.ui.screens.AdminOverview() }
         // ── Student Dashboard ────────────────────────────────────────────────
         composable(
             Screen.StudentDashboard.route,
