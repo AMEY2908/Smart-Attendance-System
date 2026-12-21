@@ -42,6 +42,7 @@ object RetrofitClient {
     @Synchronized
     fun signIn(response: LoginResponse) {
         OfflineStore.clear()
+        com.example.smartattendance.PushState.reset()
         session.set(Session(Any(), response.token, response.refreshToken))
         signedIn.value = true
     }
@@ -50,6 +51,7 @@ object RetrofitClient {
     fun logout() {
         val old = session.getAndSet(null) ?: return
         OfflineStore.clear()
+        com.example.smartattendance.PushState.reset()
         signedIn.value = false
         auth.logout(RefreshRequest(old.refresh)).enqueue(object : Callback<Void> {
             override fun onResponse(call: Call<Void>, response: Response<Void>) {

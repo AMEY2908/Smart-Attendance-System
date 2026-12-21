@@ -1,6 +1,8 @@
 package com.example.smartattendance.ui.theme
 
 import android.app.Activity
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -28,11 +30,11 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant         = LightSurfaceVariant,
     onSurfaceVariant       = LightOnSurfaceVariant,
     outline                = LightOutline,
-    outlineVariant         = Color(0xFFD6E2E6),
+    outlineVariant         = Color(0xFFD1DBEC),
     surfaceContainerLowest = LightSurface,
     surfaceContainerLow    = LightSurface,
-    surfaceContainer       = Color(0xFFECF3F5),
-    surfaceContainerHigh   = Color(0xFFECF3F5),
+    surfaceContainer       = Color(0xFFEAF0FB),
+    surfaceContainerHigh   = Color(0xFFEAF0FB),
     surfaceContainerHighest = LightSurfaceVariant,
     surfaceTint            = LightPrimary,
     error                  = Color(0xFFB12839),
@@ -61,11 +63,11 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant         = DarkSurfaceVariant,
     onSurfaceVariant       = DarkOnSurfaceVariant,
     outline                = DarkOutline,
-    outlineVariant         = Color(0xFF344B54),
+    outlineVariant         = Color(0xFF344864),
     surfaceContainerLowest = DarkSurface,
     surfaceContainerLow    = DarkSurface,
-    surfaceContainer       = Color(0xFF1C3039),
-    surfaceContainerHigh   = Color(0xFF1C3039),
+    surfaceContainer       = Color(0xFF1D2D49),
+    surfaceContainerHigh   = Color(0xFF1D2D49),
     surfaceContainerHighest = DarkSurfaceVariant,
     surfaceTint            = DarkPrimary,
     error                  = Color(0xFFFFDADF),
@@ -98,6 +100,12 @@ fun SmartAttendanceTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
+        shapes = androidx.compose.material3.Shapes(
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(24.dp),
+            extraLarge = RoundedCornerShape(30.dp)
+        ),
         content = content
     )
 }

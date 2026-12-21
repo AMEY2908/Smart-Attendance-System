@@ -9,7 +9,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -47,11 +46,9 @@ fun LoginScreen(onLoginSuccess: (String, String) -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primary) {
-            Icon(Icons.Default.QrCodeScanner, null, Modifier.padding(16.dp).size(38.dp))
+        Box(Modifier.widthIn(max=460.dp).fillMaxWidth()){
+            CampusBanner("CAMPUS PORTAL","Smart Attendance","Check in, plan your week and follow your progress.")
         }
-        Spacer(Modifier.height(16.dp))
-        Text("Smart Attendance", style = MaterialTheme.typography.headlineMedium)
         OfflineAccess()
         Spacer(Modifier.height(28.dp))
         Surface(

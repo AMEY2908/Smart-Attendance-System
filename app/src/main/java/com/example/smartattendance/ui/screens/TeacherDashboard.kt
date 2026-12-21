@@ -135,7 +135,7 @@ fun TeacherDashboard(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
                 actions = {
-                    DeskButton(true)
+                    CampusMenu(true)
                     IconButton(onClick = onNavigateToNotifications) {
                         Icon(
                             Icons.Default.Notifications,

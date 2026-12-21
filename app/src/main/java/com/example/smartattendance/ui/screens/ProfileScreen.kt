@@ -102,6 +102,7 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item { DeviceButton() }
+                    item { PushCard() }
                     item {
                         Card(
                             modifier = Modifier

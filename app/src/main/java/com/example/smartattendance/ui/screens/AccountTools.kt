@@ -82,8 +82,9 @@ fun AdminOverview() {
     }
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
-            Text("Campus overview",style=MaterialTheme.typography.headlineMedium)
-            Text("Administration · Read only")
+            CampusBanner("ADMINISTRATION","Campus overview","Manage accounts, courses and class schedules.")
+            Spacer(Modifier.height(16.dp))
+            AdminLinks { reload++ }
             Row {
                 DeviceButton()
                 TextButton(onClick={RetrofitClient.logout()}) { Text("Sign out") }
@@ -92,13 +93,21 @@ fun AdminOverview() {
             if(error.isNotEmpty()) Text(error) else if(summary==null) LinearProgressIndicator()
         }
         summary?.let { s ->
-            items(listOf("Students" to s.students,"Teachers" to s.teachers,"Courses" to s.courses,
-                "Live lectures" to s.openLectures,"Pending requests" to s.pending,
-                "Active sessions" to s.activeSessions,"Attendance records" to s.records)) { metric ->
-                ElevatedCard(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(18.dp)) {
-                        Text(metric.first,Modifier.weight(1f))
-                        Text(metric.second.toString(),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
+            val metrics=listOf("Students" to s.students,"Teachers" to s.teachers,
+                "Courses" to s.courses,"Live lectures" to s.openLectures,
+                "Pending requests" to s.pending,"Active sessions" to s.activeSessions,
+                "Attendance records" to s.records)
+            items(metrics.chunked(2)){pair->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    pair.forEach { metric->
+                        ElevatedCard(Modifier.weight(1f)){
+                            Column(Modifier.padding(16.dp)){
+                                Text(metric.first,style=MaterialTheme.typography.labelLarge)
+                                Text(metric.second.toString(),style=MaterialTheme.typography.headlineMedium,
+                                    color=if(metric.first=="Pending requests" && metric.second>0)
+                                        MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
+                            }
+                        }
                     }
                 }
             }
