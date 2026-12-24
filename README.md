@@ -1,119 +1,233 @@
 # Smart Attendance System
 
-An Android application for managing student attendance using QR codes.
-Teachers can generate attendance sessions, manage courses and monitor
-attendance, while students can scan QR codes and track their attendance history.
+![Version](https://img.shields.io/badge/Version-1.6.0-blue)
+![Android](https://img.shields.io/badge/Android-8.0%2B-green)
+![Kotlin](https://img.shields.io/badge/Kotlin-Android-purple)
+![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-blue)
+![Spring Boot](https://img.shields.io/badge/Backend-Spring%20Boot-green)
+![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-336791)
 
-## Tech Stack
+A full-stack Android attendance management application built with Kotlin, Jetpack Compose, Spring Boot and PostgreSQL.
 
-### Android Development
-- Kotlin
-- Jetpack Compose
-- Material 3
-- ViewModel
-- Retrofit
-- Jetpack Navigation
-- MVVM Architecture
-- Hilt Dependency Injection
-- Kotlin Coroutines
-- CameraX
-- ML Kit Barcode Scanning
-- Fused Location Provider
-
-### Backend
-- Java
-- Spring Boot
-- Spring Security
-- JWT Authentication
-- Spring Data JPA
-- PostgreSQL
-- REST APIs
+Smart Attendance combines rotating QR codes, GPS-based attendance verification, academic management, digital student identities and attendance analytics in a single platform for students, teachers and administrators.
 
 ## Key Features
 
-- Role-based student and teacher authentication.
-- QR-based attendance marking.
-- Course and lecture session management.
-- Automatic attendance session expiration.
-- Student attendance history.
-- Course-wise attendance statistics.
-- Low-attendance email alerts.
-- Teacher and student profile management.
+### Student Dashboard
 
+- QR-based attendance marking
+- GPS-based proximity verification
+- Subject-wise attendance statistics
+- Interactive attendance calendar
+- Attendance planner with customizable targets
+- Medical leave and attendance correction requests
+- Digital student ID card
+- Monthly attendance heatmaps
+- Academic timetable and upcoming classes
+- Offline attendance dashboard
+- Push notifications and email alerts
+- Weekly attendance summaries
+
+### Teacher Dashboard
+
+- Dynamic QR code generation
+- Live attendance monitoring
+- Manual attendance management
+- Course-wise attendance reports
+- Attendance correction and medical leave review
+- Student ID verification
+- CSV attendance export
+- Attendance analytics and absence streaks
+
+### Admin Dashboard
+
+- Student and teacher account management
+- Course creation and enrollment management
+- Bulk student import using CSV
+- Academic year and semester management
+- Batch and section management
+- Student promotion
+- Timetable and holiday management
+- Course-specific attendance policies
+- Digital student ID approval
+- Administrative audit history
+- Account session management
+
+## How Attendance Works
+
+1. The teacher selects a course and generates an attendance QR code.
+2. The application captures the teacher's location.
+3. The QR code rotates every 20 seconds.
+4. Students scan the current QR code.
+5. The backend verifies enrollment, lecture validity, GPS accuracy and proximity.
+6. PostgreSQL prevents duplicate attendance for the same student and lecture.
+7. When the lecture closes, remaining enrolled students are marked absent.
+
+| Configuration | Default |
+|---|---|
+| QR rotation interval | 20 seconds |
+| Attendance window | 3 minutes |
+| Geofence radius | 100 metres |
+| Minimum attendance | 75% |
+| Digital ID verification code | Up to 60 seconds |
+
+Attendance QR codes support multiple enrolled students during a lecture. Digital ID verification codes are single-use.
+
+Location checks and QR rotation reduce misuse, although they cannot completely eliminate location spoofing or live QR sharing.
+
+## Technology Stack
+
+| Category | Technologies |
+|---|---|
+| Language | Kotlin |
+| UI | Jetpack Compose, Material 3 |
+| Architecture | MVVM, Repository Pattern |
+| Dependency Injection | Hilt |
+| Networking | Retrofit, OkHttp |
+| Asynchronous Programming | Coroutines, StateFlow |
+| Navigation | Navigation Compose |
+| QR Generation | ZXing |
+| QR Scanning | CameraX, ML Kit |
+| Location | Fused Location Provider |
+| Notifications | Firebase Cloud Messaging |
+| Local Security | Android Keystore, AES-GCM |
+| Backend | Java, Spring Boot |
+| Database | PostgreSQL |
 
 ## System Architecture
 
-Android UI (Jetpack Compose)
--> ViewModel
--> Repository
--> Retrofit REST API
--> Spring Boot
--> PostgreSQL
+```text
+Android Application
+        |
+Jetpack Compose UI
+        |
+ViewModels and Repositories
+        |
+Retrofit / OkHttp
+        |
+Spring Boot REST API
+        |
+PostgreSQL Database
+```
 
-Hilt is used for dependency injection across the Android application.
+The backend also integrates Firebase Cloud Messaging and SMTP email services.
 
-## Backend Repository
+## Security Features
+
+- Short-lived JWT access tokens
+- Refresh-token rotation and revocation
+- Role-based access control
+- Active device session management
+- Server-side authorization
+- Password recovery through email verification
+- Mock location detection
+- GPS accuracy and freshness validation
+- Encrypted offline attendance storage
+- Network Security Configuration
+- HTTPS enforcement for release builds
+- R8 code shrinking and obfuscation
+
+## Installation
+
+### Prerequisites
+
+- Android Studio
+- JDK 17
+- Android SDK 35
+- Android 8.0 or above
+- Running Smart Attendance backend
+
+### Clone the repository
+
+```bash
+git clone https://github.com/AMEY2908/Smart-Attendance-System.git
+cd Smart-Attendance-System
+```
+
+Open the project in Android Studio and sync Gradle.
+
+### Backend Setup
+
+Configure and start the backend using the following repository.
 
 [Smart Attendance Backend](https://github.com/AMEY2908/Smart-Attendance-Backend)
 
----
-## What's New — v1.2.0
+### Local Device Connection
 
-### Architecture Improvements
-- MVVM architecture across major application screens.
-- Hilt dependency injection for repositories and ViewModels.
-- Improved separation of UI, business logic and data layers.
-- Centralized network and location management.
-- Improved UI state management and lifecycle handling.
+Enable USB debugging or wireless debugging.
 
-### Location-Based Attendance
-- Dynamic GPS-based attendance verification.
-- Attendance area determined by the teacher's location when generating a QR session.
-- Configurable geofence radius, with a default of 100 meters.
-- Location permission and GPS validation.
-- User-friendly location-related error messages.
+```bash
+adb devices
+adb reverse tcp:8080 tcp:8080
+```
 
-### QR Attendance Improvements
-- Configurable QR session validity, with a default of 180 seconds.
-- Improved QR scanning and duplicate submission prevention.
-- Attendance confirmation feedback.
-- Improved camera lifecycle management.
-- Persistent QR session recovery and countdown.
+For multiple connected devices, replace the serial placeholders with the actual device serial numbers.
 
-### User Experience
-- Improved teacher and student dashboards.
-- Improved attendance history and status indicators.
-- Better loading, error and retry handling.
-- Expanded department selection with custom department support.
-- Improved notification and profile management.
+```bash
+adb -s TEACHER_SERIAL reverse tcp:8080 tcp:8080
+adb -s STUDENT_SERIAL reverse tcp:8080 tcp:8080
+```
 
-**Release Status:** Development milestone. Not intended for production deployment.
+The debug build connects to `http://127.0.0.1:8080/`.
 
----
+### Firebase Configuration
 
-## What's New — v1.1.0
+Firebase is optional for push notifications.
 
-### QR Attendance
-- QR session persistence across screen navigation.
-- Recovery of previously generated active QR sessions.
-- Persistent QR expiration countdown.
-- Option to manually end attendance sessions.
-- Improved handling of duplicate attendance sessions.
-- User-friendly QR error messages.
+1. Create a Firebase project.
+2. Register the Android application using `com.example.smartattendance`.
+3. Download `google-services.json`.
+4. Place it inside the `app/` directory.
+5. Sync Gradle and run the application.
+6. Enable push notifications from the profile screen.
 
-### Profile Management
-- Teachers can update their department.
-- Predefined department options with custom department support.
-- Profile changes saved to the backend.
+Keep Firebase Admin SDK private keys outside the Android project.
 
-### Attendance Management
-- Improved course-wise attendance statistics.
-- Present and absent student counts.
-- Attendance percentage calculation.
-- Automatic attendance data refresh.
-- Improved lecture session management.
+### Release Configuration
 
-### Networking
-- Improved REST API integration.
-- Reduced sensitive network logging.
-- Local backend connectivity through ADB reverse.
+Configure the Gradle property `ATTENDANCE_API_URL` with your deployed HTTPS backend URL.
+
+```properties
+ATTENDANCE_API_URL=https://api.example.com/
+```
+
+Replace the example URL with your backend address.
+
+## Testing
+
+Run local unit tests on Windows.
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest
+```
+
+Build a debug APK.
+
+```powershell
+.\gradlew.bat :app:assembleDebug
+```
+
+## Version History
+
+| Version | Major Updates |
+|---|---|
+| v1.0.0 | Core attendance management |
+| v1.1.0 | Lecture sessions and attendance improvements |
+| v1.2.0 | MVVM, Hilt and application reliability |
+| v1.4.0 | Security hardening, attendance requests and offline dashboard |
+| v1.5.0 | Campus management, analytics and Firebase notifications |
+| v1.6.0 | Academic management, rotating QR codes, digital IDs and advanced analytics |
+
+## Project Status
+
+Current version — **v1.6.0**
+
+Active development. Comprehensive security assessment and regression testing are planned before the stable release.
+
+## Developer
+
+**Amey Verma**
+
+- [GitHub](https://github.com/AMEY2908)
+- [Android Repository](https://github.com/AMEY2908/Smart-Attendance-System)
+- [Backend Repository](https://github.com/AMEY2908/Smart-Attendance-Backend)
