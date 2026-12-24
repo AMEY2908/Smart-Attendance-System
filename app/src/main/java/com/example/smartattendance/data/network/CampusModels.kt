@@ -9,6 +9,8 @@ class NameRequest(val name:String)
 class CourseInputRequest(val name:String,val code:String,val teacherId:Long)
 class SlotRequest(val day:String,val start:String,val end:String,val room:String)
 class InsightDto(val id:Long,val code:String,val name:String,val day:String,val start:String,val end:String,
-    val room:String,val present:Long,val late:Long,val absent:Long,val previousAttended:Long,val previousTotal:Long) {
+    val room:String,val present:Long,val late:Long,val absent:Long,val previousAttended:Long,val previousTotal:Long,
+    val minimum:Int=75,val lateCredit:Boolean=true,val excuseMedical:Boolean=false) {
+    fun credited()=present+(if(lateCredit)late else 0L)
     fun total()=present+absent+late
 }

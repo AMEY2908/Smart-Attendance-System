@@ -51,14 +51,14 @@ fun AdminLinks(refresh:()->Unit) {
 }
 
 @Composable
-private fun Choices(options:List<String>,selected:String,select:(String)->Unit) {
+internal fun Choices(options:List<String>,selected:String,select:(String)->Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         options.forEach { value-> FilterChip(selected==value,{select(value)},{Text(value)}) }
     }
 }
 
 @Composable
-private fun Field(title:String,value:String,set:(String)->Unit) {
+internal fun Field(title:String,value:String,set:(String)->Unit) {
     OutlinedTextField(value,set,Modifier.fillMaxWidth(),label={Text(title)},singleLine=true)
 }
 
@@ -206,7 +206,7 @@ private fun CourseForm(teachers:List<PersonDto>,enabled:Boolean,submit:(CourseIn
 }
 
 @Composable
-private fun Insights(admin:Boolean, audience:String="Admin"){
+internal fun Insights(admin:Boolean, audience:String="Admin"){
     var mode by remember {mutableStateOf("Timetable")}
     var period by remember {mutableStateOf("30 days")}
     var day by remember {mutableStateOf(weekdays[LocalDate.now().dayOfWeek.value-1])}
@@ -223,51 +223,41 @@ private fun Insights(admin:Boolean, audience:String="Admin"){
         catch(e:Exception){status=message(e)}
         finally {busy=false}
     }
-    Choices(listOf("Timetable","Analytics"),mode){mode=it}
-    if(mode=="Timetable") Choices(listOf("All")+weekdays+"Unscheduled",day){day=it}
-    else Choices(listOf("7 days","30 days","90 days"),period){if(!busy && period!=it){rows=emptyList();period=it}}
+    Choices(listOf("Timetable","Analytics","Trends")+(if(admin) listOf("Audit","Issue IDs","Verify ID") else
+        if(audience=="Teacher")listOf("Verify ID") else listOf("My ID")),mode){mode=it}
+    when(mode){
+        "Trends"->{TrendsPanel();return}
+        "Audit"->{AuditPanel();return}
+        "Issue IDs"->{IssuePanel();return}
+        "Verify ID"->{CheckCard();return}
+        "My ID"->{MyCard();return}
+    }
+    if(mode=="Timetable"){AcademicPanel(admin);return}
+    Choices(listOf("7 days","30 days","90 days"),period){if(!busy && period!=it){rows=emptyList();period=it}}
     TextButton(onClick={refresh++},enabled=!busy){Text("Refresh")}
     if(mode=="Analytics" && !busy && status.isEmpty())ReportButton(rows,period,audience)
     if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if(status.isNotEmpty()) Text(status,color=MaterialTheme.colorScheme.error)
     LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=24.dp)){
-        if(mode=="Timetable"){
-            val slots=rows.filter {day=="All" || day.equals(it.day,true) || (day=="Unscheduled" && it.day.isBlank())}
-                .sortedWith(compareBy({weekdays.indexOf(it.day)},{it.start}))
-            if(slots.isEmpty() && !busy) item {Text("No classes here. Choose All to see every course.")}
-            items(slots,key={it.id}){r->
-                ElevatedCard(Modifier.fillMaxWidth()){
-                    Column(Modifier.padding(16.dp)){
-                        Text(r.code+" · "+r.name,style=MaterialTheme.typography.titleMedium)
-                        Text(if(r.day.isBlank())"Unscheduled" else r.day+"   "+r.start+" – "+r.end+"   "+r.room)
-                        if(admin) SlotForm(r,!busy){body->
-                            busy=true
-                            scope.launch {
-                                try {api.schedule(r.id,body);day=body.day;refresh++}
-                                catch(e:Exception){status=message(e)}
-                                finally{busy=false}
-                            }
-                        }
-                    }
-                }
-            }
-        }else{
+        run {
             item {
                 Distribution(rows,period)
-                Text("Rate includes late arrivals. Open lectures are excluded.",
+                Text("Rates follow course policies and exclude open lectures.",
                     Modifier.padding(vertical=8.dp),style=MaterialTheme.typography.bodySmall)
             }
-            items(rows.sortedBy {if(it.total()==0L)2.0 else (it.present+it.late).toDouble()/it.total()},key={it.id}){r->
+            items(rows.sortedBy {if(it.total()==0L)2.0 else it.credited().toDouble()/it.total()},key={it.id}){r->
                 ElevatedCard(Modifier.fillMaxWidth()){
                     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                         Text(r.code+" · "+r.name,style=MaterialTheme.typography.titleMedium)
-                        val count=r.present+r.late
+                        Text("Minimum ${r.minimum}% · Late "+(if(r.lateCredit)"credited" else "uncredited")+
+                            (if(r.excuseMedical)" · Approved leave excluded" else ""))
+                        val count=r.credited()
                         Text(percent(count,r.total())+"   ·   Previous "+percent(r.previousAttended,r.previousTotal))
                         if(r.total()>0){
                             val rate=count.toFloat()/r.total()
                             LinearProgressIndicator(progress={rate},modifier=Modifier.fillMaxWidth())
                             Text("Present "+r.present+"   Late "+r.late+"   Absent "+r.absent)
-                            if(rate<0.75f) Text("Below 75% this period",color=MaterialTheme.colorScheme.error)
+                            if(count*100<r.minimum*r.total()) Text("Below ${r.minimum}% this period",color=MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -276,21 +266,3 @@ private fun Insights(admin:Boolean, audience:String="Admin"){
     }
 }
 private fun percent(a:Long,b:Long)=if(b==0L)"No data" else "%.1f%%".format(100.0*a/b)
-
-@Composable
-private fun SlotForm(r:InsightDto,enabled:Boolean,save:(SlotRequest)->Unit){
-    var open by remember {mutableStateOf(false)}
-    TextButton(onClick={open=!open}){Text(if(open)"Cancel" else "Edit weekly slot")}
-    if(!open)return
-    var day by remember {mutableStateOf(r.day.ifBlank{"Monday"})}
-    var start by remember {mutableStateOf(r.start)}
-    var end by remember {mutableStateOf(r.end)}
-    var room by remember {mutableStateOf(r.room)}
-    Choices(weekdays,day){day=it}
-    Field("Start • HH:mm",start){start=it.take(5)}
-    Field("End • HH:mm",end){end=it.take(5)}
-    Field("Room or building + room",room){room=it.take(40)}
-    val time=Regex("([01][0-9]|2[0-3]):[0-5][0-9]")
-    Button(enabled=enabled && start.matches(time) && end.matches(time) && start<end && room.isNotBlank(),
-        onClick={save(SlotRequest(day,start,end,room.trim()))}){Text("Save schedule")}
-}

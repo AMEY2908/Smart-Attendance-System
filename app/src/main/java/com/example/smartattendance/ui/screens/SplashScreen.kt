@@ -60,7 +60,7 @@ fun SplashScreen(onTimeout: () -> Unit) {
         launch {
             subAlpha.animateTo(1f, tween(400))
         }
-        delay(1800)
+        delay(680)
         onTimeout()
     }
 
@@ -69,7 +69,7 @@ fun SplashScreen(onTimeout: () -> Unit) {
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Brand800, Brand600, Accent600)
+                    listOf(Brand800,Brand800,Accent600)
                 )
             ),
         contentAlignment = Alignment.Center
@@ -81,8 +81,8 @@ fun SplashScreen(onTimeout: () -> Unit) {
                     .size(100.dp)
                     .scale(iconScale.value)
                     .alpha(iconAlpha.value),
-                shape     = CircleShape,
-                color     = Color.White.copy(alpha = 0.18f),
+                shape     = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+                color     = Color(0xFF95E4D6),
                 shadowElevation = 0.dp,
                 tonalElevation = 0.dp,
             ) {
@@ -90,7 +90,7 @@ fun SplashScreen(onTimeout: () -> Unit) {
                     Icon(
                         imageVector        = Icons.Default.QrCodeScanner,
                         contentDescription = null,
-                        tint               = Color.White,
+                        tint               = Brand800,
                         modifier           = Modifier.size(52.dp)
                     )
                 }
@@ -110,7 +110,7 @@ fun SplashScreen(onTimeout: () -> Unit) {
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text  = "QR-based presence, simplified",
+                text  = "Classes   /   Attendance   /   Insights",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.75f),
                 modifier = Modifier.alpha(subAlpha.value)

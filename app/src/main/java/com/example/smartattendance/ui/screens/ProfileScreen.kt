@@ -101,6 +101,8 @@ fun ProfileScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    item { PhotoPanel(u.role.equals("STUDENT",true)) }
+                    item { PasswordPanel(true) }
                     item { DeviceButton() }
                     item { PushCard() }
                     item {
@@ -119,20 +121,6 @@ fun ProfileScreen(
                                     .padding(24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surface,
-                                    modifier = Modifier.size(84.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            u.name.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString(""),
-                                            style = MaterialTheme.typography.headlineMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
                                 Spacer(modifier = Modifier.height(12.dp))
                                 if (isEditing) {
                                     OutlinedTextField(

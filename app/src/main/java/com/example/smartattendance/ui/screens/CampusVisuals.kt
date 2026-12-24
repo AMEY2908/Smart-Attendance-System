@@ -41,7 +41,7 @@ internal fun Distribution(rows:List<InsightDto>,period:String){
         if(rows.isNotEmpty()) Text("No closed attendance records in this period.")
         return
     }
-    val rate=(present+late)*100.0/total
+    val rate=rows.sumOf{it.credited()}*100.0/total
     val tones=listOf(Color(0xFF79E6CD),Color(0xFFFFD478),Color(0xFFFF9FA7))
     var drawn by remember(period,rows){mutableStateOf(false)}
     LaunchedEffect(period,rows){drawn=true}

@@ -25,3 +25,6 @@
 -keep class com.example.smartattendance.data.network.**Request { *; }
 -keep class com.example.smartattendance.data.network.**Response { *; }
 -keep interface com.example.smartattendance.data.network.ApiService { *; }
+
+# Phase 7 request/response types use Gson wire names, including snake_case keys.
+-keep class com.example.smartattendance.data.network.* { *; }

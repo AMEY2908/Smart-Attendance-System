@@ -131,7 +131,7 @@ private fun CoursesTab(
 ) {
     if (isLoading) {
         Box(Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+            Box(Modifier.padding(18.dp)){LoadingTiles()}
         }
         return
     }
@@ -140,6 +140,7 @@ private fun CoursesTab(
         contentPadding = PaddingValues(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item { QuickTools(false) }
         if (errorMessage != null) {
             item {
                 com.example.smartattendance.ui.components.EmptyState(
@@ -242,7 +243,7 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
                                 color = Color.White,
                                 trackColor = Color.White.copy(alpha = 0.25f),
                             )
-                            Text("${(overall * 100).toInt()}%", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("%.1f%%".format(overall*100), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 }
@@ -256,8 +257,8 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
                     .staggeredEntrance(1),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                StatTile("Present", "${stats?.presentCount ?: 0}", Icons.Default.CheckCircle, MaterialTheme.colorScheme.onTertiaryContainer, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
-                StatTile("Absent", "${stats?.absentCount ?: 0}", Icons.Default.Cancel, MaterialTheme.colorScheme.onErrorContainer, MaterialTheme.colorScheme.errorContainer, Modifier.weight(1f))
+                StatTile("Credited", "${stats?.presentCount ?: 0}", Icons.Default.CheckCircle, MaterialTheme.colorScheme.onTertiaryContainer, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
+                StatTile("No credit", "${stats?.absentCount ?: 0}", Icons.Default.Cancel, MaterialTheme.colorScheme.onErrorContainer, MaterialTheme.colorScheme.errorContainer, Modifier.weight(1f))
                 StatTile("Total", "${stats?.totalSessions ?: 0}", Icons.Default.CalendarMonth, MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f))
             }
         }
@@ -289,6 +290,7 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
             val course = perCourse[idx]
             val pct = (course.percentage / 100.0).toFloat()
             val barColor = when {
+                course.attended*100 < course.total*course.minimum -> MaterialTheme.colorScheme.error
                 pct >= 0.85f -> MaterialTheme.colorScheme.tertiary
                 pct >= 0.70f -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.secondary
@@ -317,7 +319,7 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
                         color = barColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
-                    AttendancePlanner(course.attended, course.total)
+                    AttendancePlanner(course.attended, course.total,course.minimum.takeIf { it in 1..99 } ?: 75)
                 }
             }
         }

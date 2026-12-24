@@ -40,7 +40,7 @@ private class Report(val data:List<InsightDto>,val period:String,val audience:St
     private fun rate(n:Long,t:Long)=if(t==0L)"—" else String.format(Locale.US,"%.1f%%",100.0*n/t)
     fun write(out:OutputStream){
         val total=data.sumOf{it.total()}
-        val attended=data.sumOf{it.present+it.late}
+        val attended=data.sumOf{it.credited()}
         val pages=data.chunked(13)
         val document=PdfDocument()
         try{
@@ -54,7 +54,7 @@ private class Report(val data:List<InsightDto>,val period:String,val audience:St
                         label("Last "+period+"   •   Generated "+now.format(DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm")),34,103,11,Color.WHITE)
                         block(34,145,527,65,mist)
                         listOf("Attendance" to rate(attended,total),"Attended" to attended.toString(),
-                            "Absent" to (total-attended).toString(),"Courses" to data.size.toString()).forEachIndexed{i,p->
+                            "No credit" to (total-attended).toString(),"Courses" to data.size.toString()).forEachIndexed{i,p->
                             label(p.first,48+i*129,165,10,quiet)
                             label(p.second,48+i*129,193,18,ocean,true)
                         }
@@ -70,10 +70,10 @@ private class Report(val data:List<InsightDto>,val period:String,val audience:St
                             listOf(r.present,r.late,r.absent).forEachIndexed{k,count->
                                 label(count.toString(),xs[k+1],y+22,10,ink,false,47)
                             }
-                            label(rate(r.present+r.late,r.total()),438,y+22,10,ocean,true,60)
+                            label(rate(r.credited(),r.total()),438,y+22,10,ocean,true,60)
                             label(rate(r.previousAttended,r.previousTotal),503,y+22,10,quiet,false,57)
                         }
-                        label("Rate includes present and late records. Previous covers the preceding "+period+".",35,758,10,quiet)
+                        label("Rates use course policies. Previous covers the preceding "+period+".",35,758,10,quiet)
                         label("Open lectures are excluded. A dash means no recorded attendance.",35,774,10,quiet)
                         block(35,791,525,1,mist)
                         label("Smart Attendance   /   Course summary",35,813,10,ocean,true)

@@ -3,9 +3,9 @@ package com.example.smartattendance.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // White foregrounds stay legible across the full header gradient.
-val Brand800 = Color(0xFF101F40)
-val Brand600 = Color(0xFF1C50A5)
-val Accent600 = Color(0xFF114C69)
+val Brand800 = Color(0xFF0B1B39)
+val Brand600 = Color(0xFF194B97)
+val Accent600 = Color(0xFF095269)
 
 val LightPrimary = Brand600
 val LightOnPrimary = Color.White
@@ -15,7 +15,7 @@ val LightSecondary = Color(0xFF096B61)
 val LightOnSecondary = Color.White
 val LightSecondaryContainer = Color(0xFFCEF5EB)
 val LightOnSecondaryContainer = Color(0xFF093E39)
-val LightBackground = Color(0xFFF3F6FC)
+val LightBackground = Color(0xFFF1F5FA)
 val LightSurface = Color.White
 val LightSurfaceVariant = Color(0xFFE4EAF5)
 val LightOnBackground = Color(0xFF15233E)
@@ -31,7 +31,7 @@ val DarkSecondary = Color(0xFF7FE4CC)
 val DarkOnSecondary = Color(0xFF093C36)
 val DarkSecondaryContainer = Color(0xFF134941)
 val DarkOnSecondaryContainer = Color(0xFFB6F8E7)
-val DarkBackground = Color(0xFF0C1426)
+val DarkBackground = Color(0xFF081326)
 val DarkSurface = Color(0xFF142139)
 val DarkSurfaceVariant = Color(0xFF253550)
 val DarkOnBackground = Color(0xFFEDF2FF)

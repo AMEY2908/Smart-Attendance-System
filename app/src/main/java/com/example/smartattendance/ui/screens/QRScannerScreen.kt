@@ -46,7 +46,7 @@ import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.concurrent.Executors
 
-@OptIn(ExperimentalMaterial3Api::class, androidx.camera.core.ExperimentalGetImage::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QrScannerScreen(
     courseId: String,
@@ -281,7 +281,7 @@ fun QrScannerScreen(
 @androidx.annotation.OptIn(ExperimentalGetImage::class)
 //@OptIn(androidx.camera.core.ExperimentalGetImage::class)
 @Composable
-private fun CameraPreview(
+internal fun CameraPreview(
     onBarcodeDetected: (String) -> Unit
 ) {
     val context = LocalContext.current

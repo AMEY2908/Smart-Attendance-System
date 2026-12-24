@@ -112,7 +112,8 @@ fun LoginScreen(onLoginSuccess: (String, String) -> Unit) {
                     )
                 }
 
-                Spacer(Modifier.height(24.dp))
+                PasswordPanel(false,email)
+                Spacer(Modifier.height(8.dp))
 
                 Button(
                     onClick  = {

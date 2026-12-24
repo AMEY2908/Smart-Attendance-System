@@ -53,7 +53,8 @@ class GenerateQrRequest(
 class GenerateQrResponse(
     val token: String,
     val expiresInSeconds: Long,
-    val expiresAt: String
+    val expiresAt: String,
+    val rotatesInMs:Long=0
 )
 
 class ScanQrRequest(
@@ -97,7 +98,8 @@ data class CourseAttendanceDto(
     val courseName: String,
     val attended: Long,
     val total: Long,
-    val percentage: Double
+    val percentage: Double,
+    val minimum:Int=75
 )
 
 // ---- Manual attendance correction ----

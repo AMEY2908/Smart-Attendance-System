@@ -82,9 +82,11 @@ fun AdminOverview() {
     }
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
-            CampusBanner("ADMINISTRATION","Campus overview","Manage accounts, courses and class schedules.")
+            CampusBanner("ADMINISTRATION","Campus overview","Directory, academic rules and identity services.")
             Spacer(Modifier.height(16.dp))
             AdminLinks { reload++ }
+            AdminTools()
+            PasswordPanel(true)
             Row {
                 DeviceButton()
                 TextButton(onClick={RetrofitClient.logout()}) { Text("Sign out") }

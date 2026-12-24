@@ -84,6 +84,12 @@ fun TeacherDashboard(
     var refreshRequest by remember { mutableIntStateOf(0) }
 
     val qrViewModel: QrSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    var deadline by remember { mutableLongStateOf(0L) }
+    var frameSeconds by remember { mutableIntStateOf(0) }
+    fun frame(ms:Long){
+        deadline=android.os.SystemClock.elapsedRealtime()+ms
+        frameSeconds=((ms+999)/1000).toInt()
+    }
     val activeCourseId = selectedCourse?.id
     LaunchedEffect(activeCourseId) {
         qrBitmap = null
@@ -91,6 +97,7 @@ fun TeacherDashboard(
         val id = activeCourseId ?: return@LaunchedEffect
         when (val result = viewModel.activeQr(id)) {
             is ApiResult.Success -> result.data?.let { session ->
+                frame(session.rotatesInMs)
                 qrViewModel.store(id, session.expiresInSeconds)
                 qrBitmap = QRGenerator.generateQRCode(session.token, 512, 512)
                 initialSeconds = session.expiresInSeconds.toInt()
@@ -109,7 +116,23 @@ fun TeacherDashboard(
                 qrBitmap = null
                 break
             }
-            delay(250)
+            val remaining=deadline-android.os.SystemClock.elapsedRealtime()
+            frameSeconds=((remaining+999)/1000).coerceAtLeast(0).toInt()
+            if(remaining<=0){
+                qrBitmap=null
+                when(val refreshed=viewModel.activeQr(id)){
+                    is ApiResult.Success -> {
+                        if(!isQRValid || selectedCourse?.id!=id) break
+                        val next=refreshed.data
+                        if(next==null || next.rotatesInMs<=0){isQRValid=false;break}
+                        frame(next.rotatesInMs)
+                        qrViewModel.store(id,next.expiresInSeconds)
+                        qrBitmap=QRGenerator.generateQRCode(next.token,400,400)
+                    }
+                    is ApiResult.Error -> {loadError=refreshed.message;delay(1500)}
+                }
+            }
+            delay(200)
         }
     }
 
@@ -175,8 +198,9 @@ fun TeacherDashboard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item { QuickTools(true) }
             if (isLoadingCourses) {
-                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                item { LoadingTiles() }
                 return@LazyColumn
             }
             if (courses.isEmpty()) {
@@ -264,7 +288,7 @@ fun TeacherDashboard(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             AnimatedVisibility(
-                                visible = qrBitmap != null && isQRValid,
+                                visible = isQRValid,
                                 enter = scaleIn(tween(300)) + fadeIn(
                                     tween(300)
                                 ),
@@ -295,9 +319,10 @@ fun TeacherDashboard(
                                         )
                                     )
 
+                                    Text(if(qrBitmap==null)"Refreshing…" else "Code valid for ${frameSeconds}s", color=Color.White)
                                     val urgent = timeRemaining < 10
                                     Text(
-                                        text = "Expires in ${timeRemaining}s",
+                                        text = "Lecture closes in ${timeRemaining}s",
                                         color = if (urgent) Color(
                                             0xFFFFCDD2
                                         ) else Color.White,
@@ -365,7 +390,7 @@ fun TeacherDashboard(
                             }
 
                             AnimatedVisibility(
-                                visible = !(qrBitmap != null && isQRValid),
+                                visible = !isQRValid,
                                 enter = fadeIn(tween(300)),
                                 exit = fadeOut(tween(150)),
                             ) {
@@ -415,7 +440,8 @@ fun TeacherDashboard(
                                                         teacherId
                                                     )) {
                                                     is ApiResult.Success -> {
-                                                        if (selectedCourse?.id != course.id) return@launch
+                                                        if (selectedCourse?.id != course.id) {isGenerating=false;return@launch}
+                                                        frame(result.data.rotatesInMs)
                                                         qrViewModel.store(course.id, result.data.expiresInSeconds)
                                                         qrBitmap =
                                                             QRGenerator.generateQRCode(
