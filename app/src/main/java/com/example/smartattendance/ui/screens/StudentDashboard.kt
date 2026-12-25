@@ -102,6 +102,9 @@ fun StudentDashboard(
                 0 -> CoursesTab(
                     paddingValues = paddingValues,
                     courses = courses,
+                    stats = if (state.statsError == null && !state.statsLoading) stats else null,
+                    statsLoading = state.statsLoading,
+                    onOpenStats = { selectedTab = StudentNavItems.items.indexOfFirst { it.route == "stats" }.coerceAtLeast(0) },
                     isLoading = isLoadingCourses,
                     errorMessage = loadError,
                     onRetry = { viewModel.load(userId.toLongOrNull()) },
@@ -124,11 +127,16 @@ fun StudentDashboard(
 private fun CoursesTab(
     paddingValues: PaddingValues,
     courses: List<CourseDto>,
+    stats: AttendanceStatsDto?,
+    statsLoading: Boolean,
+    onOpenStats: () -> Unit,
     isLoading: Boolean,
     errorMessage: String?,
     onRetry: () -> Unit,
     onOpenScanner: (String) -> Unit
 ) {
+    var search by remember { mutableStateOf("") }
+    val shown = remember(courses, search) { courses.filter { it.matchesCourseSearch(search) } }
     if (isLoading) {
         Box(Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
             Box(Modifier.padding(18.dp)){LoadingTiles()}
@@ -136,7 +144,7 @@ private fun CoursesTab(
         return
     }
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(paddingValues),
+        modifier = Modifier.fillMaxSize().padding(paddingValues).consumeWindowInsets(paddingValues).imePadding(),
         contentPadding = PaddingValues(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -155,30 +163,18 @@ private fun CoursesTab(
                 )
             }
         } else {
+            item { AttendanceOverview(stats, statsLoading, onOpenStats, onRetry) }
             item {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                        .background(Brush.linearGradient(listOf(Brand800, Brand600)))
-                        .padding(22.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.QrCodeScanner, null, Modifier.size(42.dp), tint = Color.White)
-                    Spacer(Modifier.width(16.dp))
-                    Column {
-                        Text("Mark attendance", style = MaterialTheme.typography.titleLarge, color = Color.White)
-                        Spacer(Modifier.height(4.dp))
-                        Text("Choose a course, then scan your teacher’s QR code.",
-                            style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                    }
-                }
+                Text("Mark attendance", style = MaterialTheme.typography.titleLarge)
+                Text("Choose a course to scan its QR code.", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                DashboardSearch(search, "Course, code or teacher") { search = it }
             }
-            item {
-                Text("My courses (${courses.size})", style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(top = 10.dp))
-            }
+            if (shown.isEmpty()) item { Text("No courses match your search.") }
         }
-        items(courses.size, key = { courses[it].id }) { index ->
-            val course = courses[index]
+        items(if (errorMessage == null) shown.size else 0, key = { shown[it].id }) { index ->
+            val course = shown[index]
             val colors = MaterialTheme.colorScheme
             Card(
                 onClick = { onOpenScanner(course.id.toString()) },
@@ -192,6 +188,9 @@ private fun CoursesTab(
                         Text(course.code, style = MaterialTheme.typography.labelMedium, color = colors.primary)
                         Text(course.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(4.dp))
+                        course.teacherName?.takeIf { it.isNotBlank() }?.let { teacher ->
+                            Text(teacher, style = MaterialTheme.typography.bodyMedium)
+                        }
                         Text(course.scheduleLabel(), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                     Spacer(Modifier.width(12.dp))
@@ -206,6 +205,7 @@ private fun CoursesTab(
 
 @Composable
 private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
+    val sortedCourses = remember(stats) { stats?.perCourse.orEmpty().sortedByDescending { it.belowMinimum() } }
     val overall = ((stats?.overallPercentage ?: 0.0) / 100.0).toFloat()
     LazyColumn(
         modifier = Modifier
@@ -243,7 +243,7 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
                                 color = Color.White,
                                 trackColor = Color.White.copy(alpha = 0.25f),
                             )
-                            Text("%.1f%%".format(overall*100), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(if ((stats?.totalSessions ?: 0L) > 0) "%.1f%%".format(overall*100) else "—", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 }
@@ -274,7 +274,7 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
             )
         }
 
-        val perCourse = stats?.perCourse ?: emptyList()
+        val perCourse = sortedCourses
 
         if (perCourse.isEmpty()) {
             item {
@@ -290,7 +290,7 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
             val course = perCourse[idx]
             val pct = (course.percentage / 100.0).toFloat()
             val barColor = when {
-                course.attended*100 < course.total*course.minimum -> MaterialTheme.colorScheme.error
+                course.belowMinimum() -> MaterialTheme.colorScheme.error
                 pct >= 0.85f -> MaterialTheme.colorScheme.tertiary
                 pct >= 0.70f -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.secondary
@@ -319,7 +319,13 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
                         color = barColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
-                    AttendancePlanner(course.attended, course.total,course.minimum.takeIf { it in 1..99 } ?: 75)
+                    if (course.total > 0) {
+                        Text("%.1f%% · ".format(course.percentage) + if (course.belowMinimum()) "Below minimum" else "On target",
+                            color = barColor, style = MaterialTheme.typography.labelLarge)
+                    }
+                    key(course.courseName, course.total, course.attended) {
+                        AttendancePlanner(course.attended, course.total, course.minimum.takeIf { it in 1..99 } ?: 75)
+                    }
                 }
             }
         }
@@ -352,6 +358,64 @@ private fun StatTile(
             Spacer(modifier = Modifier.height(6.dp))
             Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+internal fun DashboardSearch(value: String, hint: String, update: (String) -> Unit) {
+    OutlinedTextField(
+        value = value, onValueChange = { update(it.take(80)) },
+        label = { Text(hint) }, singleLine = true,
+        modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+            if (value.isNotEmpty()) IconButton(onClick = { update("") }) {
+                Icon(Icons.Default.Close, contentDescription = "Clear search")
+            }
+        }
+    )
+}
+
+@Composable
+private fun AttendanceOverview(
+    stats: AttendanceStatsDto?, loading: Boolean, open: () -> Unit, refresh: () -> Unit
+) {
+    val below = stats?.perCourse.orEmpty().filter { it.belowMinimum() }
+    val count = stats?.totalSessions ?: 0L
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(Brand800, Brand600))).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Overall attendance", Modifier.weight(1f), color = Color.White,
+                style = MaterialTheme.typography.titleMedium)
+            IconButton(onClick = refresh, enabled = !loading) {
+                Icon(Icons.Default.Refresh, "Refresh courses and attendance", tint = Color.White)
+            }
+        }
+        when {
+            loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            stats == null -> Text("Attendance unavailable. Tap refresh to retry.", color = Color.White)
+            count == 0L -> Text("No counted lectures yet", color = Color.White)
+            else -> {
+                Text("%.1f%%".format(stats.overallPercentage), color = Color.White,
+                    style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                Text("${stats.presentCount} of $count classes credited", color = Color.White)
+                LinearProgressIndicator(
+                    progress = { (stats.presentCount.toFloat() / count).coerceIn(0f, 1f) },
+                    color = Color(0xFF95F4DB), trackColor = Color.White.copy(alpha = .22f),
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp))
+                )
+                val detail = when (below.size) {
+                    0 -> "All courses with records meet their minimum."
+                    1 -> "${below.first().courseName} is below its minimum."
+                    else -> "${below.size} courses are below their minimum."
+                }
+                Text(detail, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                FilledTonalButton(onClick = open) { Text("View course targets") }
+            }
         }
     }
 }

@@ -118,16 +118,33 @@ internal fun AcademicPanel(admin:Boolean){
         if(course==null){Text("Create an active course in Manage first.");return}
         Choices(active.map{it.code},course.code){if(!busy)selected=it}
     }
+    val schedule = remember(d) { d.agenda.mapNotNull(::timedClass).sortedBy { it.start } }
+    val now = if (page == "Agenda") agendaClock() else null
+    var range by remember { mutableStateOf("28 days") }
+    val start = now?.toLocalDate()
+    val until = start?.plusDays(when (range) { "Today" -> 1L; "7 days" -> 7L; else -> 28L })
+    val visible = remember(schedule, start, until) {
+        if (start == null || until == null) emptyList()
+        else schedule.filter { it.start.toLocalDate() >= start && it.start.toLocalDate() < until }
+    }
     key(page,course?.id){
         LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=40.dp)){
             when(page){
-                "Agenda"->{
-                    item{Text("Next 28 days · Campus time",style=MaterialTheme.typography.titleMedium)}
-                    items(d.holidays){Text(it.day+"  ·  "+it.title,color=MaterialTheme.colorScheme.tertiary)}
-                    if(d.agenda.isEmpty())item{Text("No scheduled classes. Refresh after the timetable changes.")}
-                    items(d.agenda,key={it.id.toString()+"/"+it.day}){slot->Tile{
-                        LessonTitle(slot)
-                        if(admin && slot.state=="Upcoming"){
+                "Agenda"-> if (now != null && start != null && until != null) {
+                    item {
+                        Choices(listOf("Today","7 days","28 days"),range){range=it}
+                        Text("Campus time · Match your phone to the campus time zone.",
+                            style=MaterialTheme.typography.bodySmall)
+                    }
+                    item { SchedulePreview(visible, now) }
+                    items(d.holidays.filter { it.day >= start.toString() && it.day < until.toString() }) {
+                        Text(it.day+" · "+it.title,color=MaterialTheme.colorScheme.tertiary)
+                    }
+                    if(visible.isEmpty())item{Text("No scheduled classes in this period.")}
+                    items(visible,key={it.lesson.id.toString()+"/"+it.lesson.day}){ entry -> Tile{
+                        val slot = entry.lesson
+                        LessonTitle(slot, entry.state(now))
+                        if(admin && entry.state(now) == "Upcoming" && slot.state=="Upcoming"){
                             var move by remember(slot.id,slot.day){mutableStateOf(false)}
                             OutlinedButton({move=!move}){Text(if(move)"Keep class" else "Reschedule or cancel")}
                             if(move){
@@ -212,10 +229,10 @@ private fun Toggle(label:String,value:Boolean,set:(Boolean)->Unit){
     }
 }
 @Composable
-private fun LessonTitle(s:Lesson){
+private fun LessonTitle(s:Lesson, status:String = s.state.orEmpty()){
     val day=s.day?.let{LocalDate.parse(it).dayOfWeek.name.take(3)+" "+it}?:week[(s.weekday?:1)-1]
     Text(s.code+"  ·  "+day,style=MaterialTheme.typography.titleMedium)
-    Text(s.starts.take(5)+" – "+s.ends.take(5)+"  ·  "+s.room+"  "+s.state.orEmpty())
+    Text(s.starts.take(5)+" – "+s.ends.take(5)+"  ·  "+s.room+"  "+status)
 }
 @Composable
 private fun SlotEditor(id:Long,previous:Lesson?,save:Save){

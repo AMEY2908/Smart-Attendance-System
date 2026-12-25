@@ -74,45 +74,103 @@ fun AdminOverview() {
     var summary by remember { mutableStateOf<OverviewDto?>(null) }
     var error by remember { mutableStateOf("") }
     var reload by remember { mutableIntStateOf(0) }
+    var period by remember { mutableStateOf("30 days") }
+    var rows by remember { mutableStateOf<List<InsightDto>?>(null) }
+    var analyticsError by remember { mutableStateOf("") }
+    var belowOnly by remember { mutableStateOf(false) }
     LaunchedEffect(reload) {
-        error=""
-        summary=null
-        try { summary=RetrofitClient.apiService.overview() }
-        catch(e:Exception) { error=deskError(e) }
+        error = ""
+        summary = null
+        try { summary = RetrofitClient.apiService.overview() }
+        catch(e: Exception) { error = deskError(e) }
     }
-    LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    LaunchedEffect(period, reload) {
+        analyticsError = ""
+        rows = null
+        try { rows = RetrofitClient.apiService.insights(period.substringBefore(" ").toInt()) }
+        catch (e: Exception) { analyticsError = deskError(e) }
+    }
+    val ranked = remember(rows) { rankedCourses(rows.orEmpty()) }
+    val below = remember(ranked) { ranked.filter { it.underCourseMinimum() } }
+    val visible = if (belowOnly) below else ranked
+    LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(),
+        contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            CampusBanner("ADMINISTRATION","Campus overview","Directory, academic rules and identity services.")
-            Spacer(Modifier.height(16.dp))
+            val pending = summary?.pending
+            CampusBanner("ADMINISTRATION", "Campus overview", when (pending?.toLong()) {
+                null -> if (error.isEmpty()) "Updating totals…" else "Totals unavailable"
+                0L -> "No requests awaiting review"
+                1L -> "1 request awaiting teacher review"
+                else -> "$pending requests awaiting teacher review"
+            })
+            Spacer(Modifier.height(10.dp))
             AdminLinks { reload++ }
             AdminTools()
-            PasswordPanel(true)
-            Row {
-                DeviceButton()
-                TextButton(onClick={RetrofitClient.logout()}) { Text("Sign out") }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TextButton(onClick = { reload++ }) { Text("Refresh") }
+                TextButton(onClick = { RetrofitClient.logout() }) { Text("Sign out") }
             }
-            TextButton(onClick={reload++}) { Text("Refresh totals") }
-            if(error.isNotEmpty()) Text(error) else if(summary==null) LinearProgressIndicator()
+            if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+            else if (summary == null) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         summary?.let { s ->
-            val metrics=listOf("Students" to s.students,"Teachers" to s.teachers,
-                "Courses" to s.courses,"Live lectures" to s.openLectures,
-                "Pending requests" to s.pending,"Active sessions" to s.activeSessions,
-                "Attendance records" to s.records)
-            items(metrics.chunked(2)){pair->
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                    pair.forEach { metric->
-                        ElevatedCard(Modifier.weight(1f)){
-                            Column(Modifier.padding(16.dp)){
-                                Text(metric.first,style=MaterialTheme.typography.labelLarge)
-                                Text(metric.second.toString(),style=MaterialTheme.typography.headlineMedium,
-                                    color=if(metric.first=="Pending requests" && metric.second>0)
-                                        MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
+            val metrics = listOf("Students" to s.students, "Teachers" to s.teachers,
+                "Courses" to s.courses, "Live lectures" to s.openLectures,
+                "Active sessions" to s.activeSessions, "Attendance records" to s.records)
+            items(metrics.chunked(2)) { pair ->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEach { metric ->
+                        OutlinedCard(Modifier.weight(1f)) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(metric.first,style = MaterialTheme.typography.labelLarge)
+                                Text(metric.second.toString(),style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
                 }
             }
         }
+        item { PasswordPanel(true); DeviceButton() }
+        item {
+            Text("Course performance", style = MaterialTheme.typography.titleLarge)
+            Choices(listOf("7 days","30 days","90 days"),period) {
+                if (period != it) { rows = null; period = it }
+            }
+            when {
+                analyticsError.isNotEmpty() -> Text(analyticsError, color = MaterialTheme.colorScheme.error)
+                rows == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                ranked.isEmpty() -> Text("No counted records in this period.")
+                else -> {
+                    key(reload, period) { Distribution(rows.orEmpty(), period) }
+                    Spacer(Modifier.height(12.dp))
+                    Text("${below.size} of ${ranked.size} courses below minimum",
+                        style = MaterialTheme.typography.titleMedium)
+                    Text("Based on credited records in this period. Courses without records are excluded.",
+                        style = MaterialTheme.typography.bodySmall)
+                    FilterChip(belowOnly, { belowOnly = !belowOnly }, { Text("Below minimum only") })
+                    if (visible.isEmpty()) Text("All measured courses meet their minimum.")
+                }
+            }
+        }
+        items(visible, key = { it.id }) { row ->
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(row.code + " · " + row.name, style = MaterialTheme.typography.titleMedium)
+                    val rate = row.credited().toFloat() / row.total()
+                    val low = row.underCourseMinimum()
+                    val ink = if (low) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
+                    Text("%.1f%%".format(rate * 100) + " · Minimum ${row.minimum}% · " +
+                        if (low) "Below minimum" else "On target", color = ink)
+                    LinearProgressIndicator(progress = { rate }, modifier = Modifier.fillMaxWidth(), color = ink)
+                    Text("${row.credited()} of ${row.total()} credited", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
     }
 }
+
+internal fun InsightDto.underCourseMinimum() = total() > 0 && credited() * 100 < total() * minimum
+
+internal fun rankedCourses(rows: List<InsightDto>) = rows.filter { it.total() > 0 }
+    .sortedWith(compareBy<InsightDto> { it.credited() * 100.0 / it.total() - it.minimum }.thenBy { it.code })

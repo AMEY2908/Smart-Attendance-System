@@ -1,6 +1,9 @@
 package com.example.smartattendance.ui.screens
 
 import android.graphics.Bitmap
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -91,6 +94,12 @@ fun TeacherDashboard(
         frameSeconds=((ms+999)/1000).toInt()
     }
     val activeCourseId = selectedCourse?.id
+    var search by remember(activeCourseId) { mutableStateOf("") }
+    var statusFilter by remember(activeCourseId) { mutableStateOf("ALL") }
+    val shown = remember(attendanceRecords, search, statusFilter) {
+        attendanceRecords.filter { it.matchesRecordSearch(statusFilter, search) }
+    }
+    val totals = remember(attendanceRecords) { attendanceRecords.groupingBy { it.status }.eachCount() }
     LaunchedEffect(activeCourseId) {
         qrBitmap = null
         isQRValid = false
@@ -136,7 +145,12 @@ fun TeacherDashboard(
         }
     }
 
-    LaunchedEffect(activeCourseId, refreshRequest, isQRValid) { viewModel.poll(activeCourseId) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, activeCourseId, refreshRequest, isQRValid) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.poll(activeCourseId)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -195,6 +209,8 @@ fun TeacherDashboard(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .consumeWindowInsets(paddingValues)
+                .imePadding()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -224,7 +240,7 @@ fun TeacherDashboard(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Choose a course",
+                            text = "Choose a course · ${courses.size}",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -252,6 +268,9 @@ fun TeacherDashboard(
                         selectedCourse?.let {
                             Text(it.name, style = MaterialTheme.typography.titleLarge)
                             Text(it.scheduleLabel(), style = MaterialTheme.typography.bodySmall)
+                            Text(if (isQRValid) "Attendance open" else "No active QR displayed",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary)
                         }
                         loadError?.let {
                             Spacer(Modifier.height(10.dp))
@@ -500,29 +519,42 @@ fun TeacherDashboard(
                 }
             }
 
-            // Recent Attendance
             item {
-                Text(
-                    text = "Course attendance",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .staggeredEntrance(2)
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Course history", style = MaterialTheme.typography.titleLarge)
+                    lastRefresh?.let { Text("Updated at $it", style = MaterialTheme.typography.bodySmall) }
+                    attendanceError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    if (attendanceRecords.isNotEmpty()) {
+                        DashboardSearch(search, "Student name or date") { search = it }
+                        Row(Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("ALL", "PRESENT", "LATE", "ABSENT").forEach { state ->
+                                val total = if (state == "ALL") attendanceRecords.size else totals[state] ?: 0
+                                val label = state.lowercase().replaceFirstChar { it.uppercase() }
+                                FilterChip(selected = statusFilter == state, onClick = { statusFilter = state },
+                                    label = { Text("$label · $total") })
+                            }
+                        }
+                        Text(if (shown.isEmpty()) "No matches. Change the filter or clear your search."
+                            else "Showing ${shown.size} records. Tap a record to correct it.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else if (attendanceLoading) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                }
             }
 
-            items(attendanceRecords.size) { idx ->
-                val record = attendanceRecords[idx]
+            items(shown.size, key = { shown[it].id }) { idx ->
+                val record = shown[idx]
                 val rowScope = rememberCoroutineScope()
                 var menuExpanded by remember(record.id) { mutableStateOf(false) }
-                Box(modifier = Modifier.staggeredEntrance(idx + 3)) {
+                Box(modifier = Modifier.staggeredEntrance((idx + 3).coerceAtMost(7))) {
                     AttendanceCard(
                         studentName = record.studentName ?: "Unknown",
                         timestamp = "${record.date} • ${record.time}",
                         status = record.status,
                         modifier = Modifier.combinedClickable(
-                            onClick = {},
+                            onClick = { menuExpanded = true },
                             onLongClick = { menuExpanded = true }
                         )
                     )
@@ -566,10 +598,6 @@ fun TeacherDashboard(
                 }
             }
 
-            item {
-                attendanceError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                lastRefresh?.let { Text("Last updated: $it", style = MaterialTheme.typography.bodySmall) }
-            }
             // Refresh Button
             item {
                 OutlinedButton(
@@ -577,7 +605,7 @@ fun TeacherDashboard(
                     enabled = selectedCourse != null && !attendanceLoading,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .staggeredEntrance(attendanceRecords.size + 4),
+                        .staggeredEntrance(5),
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Icon(
@@ -631,7 +659,7 @@ fun TeacherDashboard(
                     enabled = !isExporting && selectedCourse != null,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .staggeredEntrance(attendanceRecords.size + 5),
+                        .staggeredEntrance(6),
                     shape = MaterialTheme.shapes.medium,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.secondary
@@ -647,7 +675,7 @@ fun TeacherDashboard(
                         )
                     }
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Export Attendance Report (CSV)")
+                    Text("Export entire course (CSV)")
                 }
             }
 
