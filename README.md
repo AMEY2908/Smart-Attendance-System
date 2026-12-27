@@ -1,6 +1,6 @@
 # Smart Attendance System
 
-![Version](https://img.shields.io/badge/Version-1.6.0-blue)
+![Version](https://img.shields.io/badge/Version-2.0.0-blue)
 ![Android](https://img.shields.io/badge/Android-8.0%2B-green)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Android-purple)
 ![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-blue)
@@ -132,7 +132,7 @@ The backend also integrates Firebase Cloud Messaging and SMTP email services.
 ### Prerequisites
 
 - Android Studio
-- JDK 17
+- JDK 21
 - Android SDK 35
 - Android 8.0 or above
 - Running Smart Attendance backend
@@ -191,7 +191,19 @@ Configure the Gradle property `ATTENDANCE_API_URL` with your deployed HTTPS back
 ATTENDANCE_API_URL=https://api.example.com/
 ```
 
-Replace the example URL with your backend address.
+Replace the example URL with your backend address. It must use HTTPS and end with a slash.
+
+Create a signed build with **Build > Generate Signed App Bundle or APK**. Keep the keystore and its passwords out of Git.
+
+### Build Types
+
+| Build type | Server | Purpose |
+|---|---|---|
+| debug | `http://127.0.0.1:8080/` | Development |
+| staging | `http://127.0.0.1:8080/` | Test the shrunken release code on your own phones |
+| release | `ATTENDANCE_API_URL` | Distribution |
+
+Choose a build type in **Build > Select Build Variant**. Never distribute debug or staging builds.
 
 ## Testing
 
@@ -207,6 +219,12 @@ Build a debug APK.
 .\gradlew.bat :app:assembleDebug
 ```
 
+Check the project with Android lint.
+
+```powershell
+.\gradlew.bat :app:lintDebug
+```
+
 ## Version History
 
 | Version | Major Updates |
@@ -217,12 +235,12 @@ Build a debug APK.
 | v1.4.0 | Security hardening, attendance requests and offline dashboard |
 | v1.5.0 | Campus management, analytics and Firebase notifications |
 | v1.6.0 | Academic management, rotating QR codes, digital IDs and advanced analytics |
+| v1.7.0 | Attendance forecasting, smart timetable and request management |
+| v2.0.0 | Faster QR scanning, stable sign-in, smooth scrolling and release configuration |
 
 ## Project Status
 
-Current version — **v1.6.0**
-
-Active development. Comprehensive security assessment and regression testing are planned before the stable release.
+Current version — **v2.0.0**
 
 ## Developer
 

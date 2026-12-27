@@ -25,8 +25,8 @@ android {
         applicationId = "com.example.smartattendance"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.7.0"
+        versionCode = 6
+        versionName = "2.0.0"
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
@@ -45,10 +45,21 @@ android {
                 "proguard-rules.pro"
             )
         }
+        // Release code for testing on your own phones over adb reverse. Never distribute it.
+        create("staging") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            buildConfigField("String", "API_URL", "\"http://127.0.0.1:8080/\"")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+    lint {
+        // This check crashes with the current build tools. The app does not use LiveData.
+        disable += "NullSafeMutableLiveData"
     }
     buildFeatures {
         compose = true
@@ -78,7 +89,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.navigation.compose)
     testImplementation(libs.junit)
-//    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
