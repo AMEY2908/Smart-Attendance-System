@@ -14,7 +14,6 @@ import com.example.smartattendance.data.repository.ApiResult
 import com.example.smartattendance.data.repository.SmartAttendanceRepository
 import com.example.smartattendance.ui.components.AttendanceHistoryItem
 import com.example.smartattendance.ui.components.EmptyState
-import com.example.smartattendance.ui.components.staggeredEntrance
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,8 +88,7 @@ fun AttendanceHistoryScreen(
                             courseName = record.courseName,
                             date = record.date,
                             time = record.time,
-                            status = record.status,
-                            modifier = Modifier.staggeredEntrance(idx)
+                            status = record.status
                         )
                     }
                     item { Spacer(modifier = Modifier.height(8.dp)) }

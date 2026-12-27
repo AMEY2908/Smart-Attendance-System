@@ -22,7 +22,6 @@ import com.example.smartattendance.data.network.CourseStatsDto
 import com.example.smartattendance.data.network.CourseDto
 import com.example.smartattendance.data.repository.ApiResult
 import com.example.smartattendance.data.repository.SmartAttendanceRepository
-import com.example.smartattendance.ui.components.staggeredEntrance
 import com.example.smartattendance.utils.QRGenerator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -142,8 +141,7 @@ fun CourseDetailsScreen(
                     item {
                         Card(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .staggeredEntrance(0),
+                                .fillMaxWidth(),
                             shape = MaterialTheme.shapes.large,
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -176,8 +174,7 @@ fun CourseDetailsScreen(
                     item {
                         Card(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .staggeredEntrance(1),
+                                .fillMaxWidth(),
                             shape = MaterialTheme.shapes.large
                         ) {
                             Column(modifier = Modifier.padding(20.dp)) {

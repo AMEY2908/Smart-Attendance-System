@@ -48,7 +48,6 @@ import com.example.smartattendance.navigation.BottomNavigationBar
 import com.example.smartattendance.navigation.TeacherNavItems
 import com.example.smartattendance.ui.components.AttendanceCard
 import com.example.smartattendance.ui.components.EmptyState
-import com.example.smartattendance.ui.components.staggeredEntrance
 import com.example.smartattendance.ui.theme.Accent600
 import com.example.smartattendance.ui.theme.Brand600
 import com.example.smartattendance.utils.QRGenerator
@@ -234,8 +233,7 @@ fun TeacherDashboard(
             item {
                 Card(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .staggeredEntrance(0),
+                        .fillMaxWidth(),
                     shape = MaterialTheme.shapes.large
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -284,8 +282,7 @@ fun TeacherDashboard(
             item {
                 Card(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .staggeredEntrance(1),
+                        .fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
                 ) {
                     Box(
@@ -548,7 +545,7 @@ fun TeacherDashboard(
                 val record = shown[idx]
                 val rowScope = rememberCoroutineScope()
                 var menuExpanded by remember(record.id) { mutableStateOf(false) }
-                Box(modifier = Modifier.staggeredEntrance((idx + 3).coerceAtMost(7))) {
+                Box {
                     AttendanceCard(
                         studentName = record.studentName ?: "Unknown",
                         timestamp = "${record.date} • ${record.time}",
@@ -592,8 +589,7 @@ fun TeacherDashboard(
                 item {
                     EmptyState(
                         title = "No attendance yet",
-                        message = "Share the QR code with students to start recording attendance.",
-                        modifier = Modifier.staggeredEntrance(3)
+                        message = "Share the QR code with students to start recording attendance."
                     )
                 }
             }
@@ -604,8 +600,7 @@ fun TeacherDashboard(
                     onClick = { refreshRequest++ },
                     enabled = selectedCourse != null && !attendanceLoading,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .staggeredEntrance(5),
+                        .fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Icon(
@@ -658,8 +653,7 @@ fun TeacherDashboard(
                     },
                     enabled = !isExporting && selectedCourse != null,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .staggeredEntrance(6),
+                        .fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.secondary

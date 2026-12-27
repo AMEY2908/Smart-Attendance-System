@@ -29,7 +29,6 @@ import com.example.smartattendance.data.network.AttendanceStatsDto
 import com.example.smartattendance.data.network.CourseDto
 import com.example.smartattendance.navigation.BottomNavigationBar
 import com.example.smartattendance.navigation.StudentNavItems
-import com.example.smartattendance.ui.components.staggeredEntrance
 import com.example.smartattendance.ui.theme.Brand800
 import com.example.smartattendance.ui.theme.Brand600
 
@@ -217,8 +216,7 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
         item {
             Card(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .staggeredEntrance(0),
+                    .fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
             ) {
                 Box(
@@ -253,8 +251,7 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
         item {
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .staggeredEntrance(1),
+                    .fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StatTile("Credited", "${stats?.presentCount ?: 0}", Icons.Default.CheckCircle, MaterialTheme.colorScheme.onTertiaryContainer, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
@@ -270,7 +267,6 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .padding(top = 4.dp)
-                    .staggeredEntrance(2)
             )
         }
 
@@ -280,8 +276,7 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
             item {
                 com.example.smartattendance.ui.components.EmptyState(
                     title = "No attendance data yet",
-                    message = "Scan a QR code in a course to start building your stats.",
-                    modifier = Modifier.staggeredEntrance(3)
+                    message = "Scan a QR code in a course to start building your stats."
                 )
             }
         }
@@ -297,8 +292,7 @@ private fun StatsTab(paddingValues: PaddingValues, stats: AttendanceStatsDto?) {
             }
             Card(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .staggeredEntrance(idx + 3),
+                    .fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {

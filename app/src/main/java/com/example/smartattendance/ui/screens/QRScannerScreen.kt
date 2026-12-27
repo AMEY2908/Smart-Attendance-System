@@ -1,5 +1,6 @@
 package com.example.smartattendance.ui.screens
 
+import androidx.lifecycle.repeatOnLifecycle
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -74,6 +75,14 @@ fun QrScannerScreen(
     val requestLocation = { locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
     LaunchedEffect(Unit) {
         if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+
+    val located by viewModel.located.collectAsStateWithLifecycle()
+    val scannerOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(hasLocationPermission, state.success, scannerOwner) {
+        if (hasLocationPermission && !state.success) scannerOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            viewModel.keepLocationReady()
+        }
     }
 
     val isScanning = state.message == null
@@ -176,7 +185,7 @@ fun QrScannerScreen(
                                     }
 
                                     Text(
-                                        "Align QR code within the frame",
+                                        if (located) "Location ready. Align the QR code in the frame" else "Finding your location…",
                                         modifier = Modifier
                                             .align(Alignment.BottomCenter)
                                             .padding(12.dp),

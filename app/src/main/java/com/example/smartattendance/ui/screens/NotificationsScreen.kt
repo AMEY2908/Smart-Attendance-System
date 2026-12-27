@@ -24,7 +24,6 @@ import com.example.smartattendance.data.network.NotificationDto
 import com.example.smartattendance.data.repository.ApiResult
 import com.example.smartattendance.data.repository.SmartAttendanceRepository
 import com.example.smartattendance.ui.components.EmptyState
-import com.example.smartattendance.ui.components.staggeredEntrance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -111,7 +110,6 @@ fun NotificationsScreen(
                         val notif = notifications[index]
                         NotificationItem(
                             notification = notif,
-                            modifier = Modifier.staggeredEntrance(index),
                             onClick = {
                                 viewModel.markNotificationRead(index)
                             }

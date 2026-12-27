@@ -14,6 +14,9 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
+/** Only a definite refusal ends the login. A busy server or lost connection may recover. */
+internal fun refusesLogin(code: Int): Boolean = code in 400..499 && code != 408 && code != 429
+
 object RetrofitClient {
     // Tokens live only for this process. Never place them in saved state or preferences.
     private class Session(val login: Any, val access: String, val refresh: String)
@@ -28,6 +31,8 @@ object RetrofitClient {
         .callTimeout(40, TimeUnit.SECONDS)
         .followRedirects(false)
         .retryOnConnectionFailure(false)
+        // The server closes idle connections after a minute. Drop ours sooner, so none is reused after that.
+        .connectionPool(okhttp3.ConnectionPool(5, 10, TimeUnit.SECONDS))
         .build()
 
     private fun api(client: OkHttpClient): ApiService = Retrofit.Builder()
@@ -68,9 +73,13 @@ object RetrofitClient {
         val response = try {
             val result = auth.refresh(RefreshRequest(old.refresh)).execute()
             result.errorBody()?.close()
+            if (!result.isSuccessful && !refusesLogin(result.code())) return null
             result.body()
+        } catch (_: java.io.IOException) {
+            // Keep the login. If the server did rotate this token, it refuses the next attempt and signs out then.
+            return null
         } catch (_: Exception) {
-            null // A lost rotation response cannot safely be retried with the same token.
+            null
         }
         synchronized(this) {
             if (session.get() !== old) return null

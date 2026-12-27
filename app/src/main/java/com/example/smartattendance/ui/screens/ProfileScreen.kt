@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.example.smartattendance.data.network.UserDto
 import com.example.smartattendance.data.repository.ApiResult
 import com.example.smartattendance.data.repository.SmartAttendanceRepository
-import com.example.smartattendance.ui.components.staggeredEntrance
 import com.example.smartattendance.ui.theme.ThemeState
 import kotlinx.coroutines.launch
 
@@ -108,8 +107,7 @@ fun ProfileScreen(
                     item {
                         Card(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .staggeredEntrance(0),
+                                .fillMaxWidth(),
                             shape = MaterialTheme.shapes.large,
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -145,8 +143,7 @@ fun ProfileScreen(
                     item {
                         Card(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .staggeredEntrance(1),
+                                .fillMaxWidth(),
                             shape = MaterialTheme.shapes.large
                         ) {
                             Column(modifier = Modifier.padding(4.dp)) {
@@ -224,8 +221,7 @@ fun ProfileScreen(
                     item {
                         Card(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .staggeredEntrance(2),
+                                .fillMaxWidth(),
                             shape = MaterialTheme.shapes.large
                         ) {
                             Column(modifier = Modifier.padding(4.dp)) {
@@ -251,8 +247,7 @@ fun ProfileScreen(
                         OutlinedButton(
                             onClick = onBack,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .staggeredEntrance(3),
+                                .fillMaxWidth(),
                             shape = MaterialTheme.shapes.medium,
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
