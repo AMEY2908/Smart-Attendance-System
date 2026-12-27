@@ -11,6 +11,28 @@ A full-stack Android attendance management application built with Kotlin, Jetpac
 
 Smart Attendance combines rotating QR codes, GPS-based attendance verification, academic management, digital student identities and attendance analytics in a single platform for students, teachers and administrators.
 
+## Screenshots
+
+| <img src="docs/screenshots/student-dashboard.png" alt="Student dashboard" width="240"> | <img src="docs/screenshots/teacher-live-qr.png" alt="Live QR code, changes every 20 seconds" width="240"> | <img src="docs/screenshots/expired-code-refused.png" alt="An old code is refused" width="240"> |
+|:---:|:---:|:---:|
+| Student dashboard | Live QR code, changes every 20 seconds | An old code is refused |
+| <img src="docs/screenshots/attendance-stats.png" alt="Attendance summary" width="240"> | <img src="docs/screenshots/attendance-calendar.png" alt="Attendance calendar" width="240"> | <img src="docs/screenshots/attendance-planner.png" alt="Forecast for upcoming classes" width="240"> |
+| Attendance summary | Attendance calendar | Forecast for upcoming classes |
+| <img src="docs/screenshots/attendance-trends.png" alt="Monthly heatmap" width="240"> | <img src="docs/screenshots/admin-timetable.png" alt="Admin timetable" width="240"> | <img src="docs/screenshots/dark-theme-history.png" alt="Attendance history in dark theme" width="240"> |
+| Monthly heatmap | Admin timetable | Attendance history in dark theme |
+
+Screenshots use demo accounts.
+
+## Engineering Highlights
+
+- **Attendance that resists sharing.** The QR code is an HMAC of the lecture and a 20-second time window. The server also checks enrollment, location accuracy, location age and distance from the teacher.
+- **Safe under load.** Row locks and a database constraint allow one record per student and lecture, even when two scans arrive together.
+- **Short-lived sessions.** Access tokens last 10 minutes. Refresh tokens rotate, and reusing an old one ends the login.
+- **Faster scanning.** The app finds the location before the scan, so the code reaches the server before it changes.
+- **Tested.** Automated tests cover access control, QR replay, simultaneous scans and database upgrades on PostgreSQL. The release app was scanned with MobSF.
+
+The REST API is in [Smart Attendance Backend](https://github.com/AMEY2908/Smart-Attendance-Backend).
+
 ## Key Features
 
 ### Student Dashboard
